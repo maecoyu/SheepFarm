@@ -138,7 +138,6 @@ public class SeedTray : MonoBehaviour
     /// 이 밭에 고른 작물을 심음. 새로 심는 중에는 자라고 있는 밭을 건드리지 않음
     public void Paint(Field field, CropData crop)
     {
-        if (field.State == FieldState.Wild) return;
         if (!changing && field.State != FieldState.Empty) return;
         field.Plant(crop);
     }

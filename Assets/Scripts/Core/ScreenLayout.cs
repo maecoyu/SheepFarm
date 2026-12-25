@@ -42,7 +42,7 @@ public class ScreenLayout : MonoBehaviour
         if (Cam.GetComponent<AudioListener>() == null) Cam.gameObject.AddComponent<AudioListener>();
         Cam.orthographic = true;
         Cam.clearFlags = CameraClearFlags.SolidColor;
-        Cam.backgroundColor = new Color(0.75f, 0.9f, 0.63f);
+        Cam.backgroundColor = new Color32(0xC6, 0xD9, 0x77, 0xFF); // 잔디
 
         // 틀 바깥(여백)을 칠하는 카메라
         var back = new GameObject("Letterbox Camera").AddComponent<Camera>();

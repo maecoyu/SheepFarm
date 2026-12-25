@@ -162,7 +162,7 @@ public class Sheep : MonoBehaviour
             {
                 // 울타리 밖에 내려놓은 양은 그 자리 근처에서만 돌아다님
                 p = home + Random.insideUnitCircle * 0.25f;
-                if (!farm.CanStand(farm.PasturePoint(p)) || !farm.CanStand(farm.PasturePoint((spot + p) / 2f))) continue;
+                if (!PathClear(p)) continue;
             }
             float distance = 9f;
             foreach (var other in farm.Flock)
@@ -205,6 +205,22 @@ public class Sheep : MonoBehaviour
         dropLength = 0.16f + (landing - heldAt).magnitude * 0.06f; // 먼 자리로 비켜 갈수록 오래
         rig.Speed = 1f;
         rig.Play(SheepMotion.Idle, dropLength);
+    }
+
+    /// 지금 자리에서 p까지 곧장 걸어가는 동안 밭이나 소품을 밟지 않는지
+    bool PathClear(Vector2 p)
+    {
+        for (int i = 1; i <= 8; i++)
+            if (!farm.CanStand(farm.PasturePoint(Vector2.Lerp(spot, p, i / 8f)))) return false;
+        return true;
+    }
+
+    /// 서 있던 자리에 밭이 놓이면 가까운 빈자리로 걸어감
+    public void StepAside()
+    {
+        if (Airborne) return;
+        goal = home = farm.PastureSpot(farm.LandingSpot(transform.position, this));
+        waitTime = 0f;
     }
 
     void UpdateHeld()

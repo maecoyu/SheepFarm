@@ -1,18 +1,17 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// 목장 전체: 바닥, 소품, 밭, 양, 카메라 이동과 확대/축소, 땅 개간
+/// 목장 전체: 바닥, 소품, 밭, 양, 카메라 이동과 확대/축소, 건설
 [DefaultExecutionOrder(-40)] // 카메라가 먼저 움직인 뒤에 연출·정보창이 위치를 잡도록
 public class Farm : MonoBehaviour
 {
     public static readonly Color ChocoWool = new Color(0.72f, 0.54f, 0.45f);
 
-    // ---- 배치. 숫자를 바꾸면 위치가 바뀝니다. (화면 가운데가 0,0 / 왼쪽에 양, 오른쪽에 밭)
-    static readonly Vector2 Pasture = new Vector2(-4.75f, -0.8f);
-    const float PastureScale = 1.05f;
-    static readonly Vector2 FieldArea = new Vector2(4.75f, -0.95f);
-    public const float FieldScale = 0.7f;
-    const int Rows = 3; // 밭은 Rows × Rows 칸
+    // ---- 배치. 모두 칸(TileGrid) 단위입니다. (0,0)이 화면 가운데
+    static readonly Vector2Int PastureCell = new Vector2Int(-2, 2); // 목초지(3×3칸)의 가운데 칸
+    static readonly Vector2 Pasture = TileGrid.Center(PastureCell);
+    const float PastureScale = TileGrid.Width * 3f / 8.2f;          // 그림 속 마름모의 폭이 8.2
+    public const float FieldScale = 0.7f;                           // 밭 위의 작물·말풍선 크기
     const float PropScale = 0.75f;
     public const float BalloonY = 2.4f;
 
@@ -20,6 +19,7 @@ public class Farm : MonoBehaviour
     public readonly List<Sheep> Flock = new List<Sheep>();
     public SkyBalloon Balloon { get; private set; }
     readonly List<Vector2> props = new List<Vector2>();
+    readonly HashSet<Vector2Int> blocked = new HashSet<Vector2Int>(); // 목초지와 소품이 차지한 칸
 
     ScreenLayout screen;
     const float PanMargin = 2.5f; // 기본 배율에서 카메라를 옮길 수 있는 거리
@@ -31,18 +31,18 @@ public class Farm : MonoBehaviour
     public void Init()
     {
         screen = Game.I.Screen;
-        BuildGround();
+        for (int x = -1; x <= 1; x++)
+        for (int y = -1; y <= 1; y++) blocked.Add(PastureCell + new Vector2Int(x, y));
 
         var pasture = NewSprite("Pasture", transform, "pasture", -3500).transform;
         pasture.localPosition = Pasture + new Vector2(0f, 0.15f) * PastureScale;
         pasture.localScale = Vector3.one * PastureScale;
-        AddProp("barn", new Vector2(-7.9f, 1.1f));
-        AddProp("stall", new Vector2(0.5f, 1.4f));
-        AddProp("tree", new Vector2(2.5f, 1.5f));
-        AddProp("tree", new Vector2(8.7f, 1.0f));
-        AddProp("lollipop", new Vector2(0.2f, -3.6f));
-
-        BuildFields();
+        AddProp("barn", new Vector2Int(-4, 2));
+        AddProp("stall", new Vector2Int(-1, -2));
+        AddProp("tree", new Vector2Int(0, -3));
+        AddProp("tree", new Vector2Int(2, -5));
+        AddProp("lollipop", new Vector2Int(2, 2));
+        BuildGrid();
 
         AddSheep("Milk Sheep", Color.white, new Vector2(-0.35f, 0.05f));
         // 초코 양 전용 그림이 나오기 전까지는 같은 양의 털만 초코색으로 물들임
@@ -53,28 +53,14 @@ public class Farm : MonoBehaviour
         MoveCamera();
     }
 
-    void AddProp(string sprite, Vector2 position)
+    void AddProp(string sprite, Vector2Int cell)
     {
+        blocked.Add(cell);
+        var position = TileGrid.Center(cell) + new Vector2(0f, -0.25f);
         props.Add(position);
         var prop = NewSprite(sprite, transform, sprite, OrderFor(position.y)).transform;
         prop.localPosition = position;
         prop.localScale = Vector3.one * PropScale;
-    }
-
-    /// 마름모 칸을 Rows × Rows 로 깔기. 처음에는 모두 황무지
-    void BuildFields()
-    {
-        for (int row = 0; row < Rows; row++)
-        for (int col = 0; col < Rows; col++)
-        {
-            int depth = row + col;
-            var field = NewChild($"Field {row * Rows + col + 1}", transform).AddComponent<Field>();
-            var offset = new Vector2((col - row) * 2.18f, (Rows - 1 - depth) * 1.09f);
-            field.transform.localPosition = FieldArea + offset * FieldScale;
-            field.transform.localScale = Vector3.one * FieldScale;
-            field.Init(depth);
-            Fields.Add(field);
-        }
     }
 
     void AddSheep(string name, Color wool, Vector2 spot)
@@ -82,22 +68,6 @@ public class Farm : MonoBehaviour
         var sheep = NewChild(name, transform).AddComponent<Sheep>();
         sheep.Init(this, wool, spot);
         Flock.Add(sheep);
-    }
-
-    void BuildGround()
-    {
-        var parent = NewChild("Ground", transform).transform;
-        var light = new Color(0.78f, 0.92f, 0.67f);
-        var dark = new Color(0.74f, 0.89f, 0.62f);
-        // 가장 멀리 축소해도 빈 곳이 보이지 않도록 마름모 타일을 넉넉하게 깔기
-        for (int row = -16; row <= 16; row++)
-        for (int col = -7; col <= 7; col++)
-        {
-            bool odd = (row & 1) != 0;
-            var tile = NewSprite("Tile", parent, "tile_ground", -4000);
-            tile.color = odd ? dark : light;
-            tile.transform.localPosition = new Vector3(col * 4.4f + (odd ? 2.2f : 0f), row * 1.1f, 0f);
-        }
     }
 
     void Update()
@@ -125,46 +95,128 @@ public class Farm : MonoBehaviour
     void MoveCamera()
         => screen.Cam.transform.position = new Vector3(pan.x, pan.y - Game.I.Hud.PlayAreaOffset / ScreenLayout.UiPerWorld / screen.Zoom, -10f);
 
-    // ---------------------------------------------------------------- 밭 & 개간
+    // ---------------------------------------------------------------- 건설
 
-    /// 개간할 땅을 고르는 중인지
-    public bool Reclaiming { get; private set; }
-    public int OwnedFields => Fields.FindAll(f => f.State != FieldState.Wild).Count;
+    /// 건설 모드인지. 이때는 수확·심기 대신 경작지를 놓거나 옮김
+    public bool Building { get; private set; }
+    /// 놓을 수 있는 경작지 수 = 가격표의 줄 수
+    public int MaxFields => Game.I.Config.landPrices.Length;
+    /// 다음 경작지의 가격. 더 놓을 수 없으면 -1
+    public int NextLandPrice => Fields.Count < MaxFields ? Game.I.Config.landPrices[Fields.Count] : -1;
 
-    /// 다음 땅의 가격. 모두 개간했으면 -1
-    public int NextLandPrice
+    readonly Dictionary<Vector2Int, SpriteRenderer> gridTiles = new Dictionary<Vector2Int, SpriteRenderer>();
+    SpriteRenderer cursor, ghost; // 놓일 칸 표시 (초록/빨강), 새 경작지 미리보기
+    GameObject grid;
+
+    /// 건설 모드에서만 보이는 칸 표시
+    void BuildGrid()
     {
-        get
+        grid = NewChild("Build Grid", transform);
+        for (int x = -10; x <= 10; x++)
+        for (int y = -10; y <= 10; y++)
         {
-            var prices = Game.I.Config.landPrices;
-            int owned = OwnedFields;
-            if (owned >= Fields.Count) return -1;
-            // 가격표가 밭 개수보다 짧으면 마지막 가격을 계속 사용
-            return prices.Length == 0 ? 0 : prices[Mathf.Min(owned, prices.Length - 1)];
+            var cell = new Vector2Int(x, y);
+            if (blocked.Contains(cell) || !TileGrid.InBounds(cell)) continue;
+            var tile = NewTile("Cell", -3400, 0.94f);
+            tile.transform.localPosition = TileGrid.Center(cell);
+            tile.color = new Color(1f, 1f, 1f, 0.35f);
+            gridTiles[cell] = tile;
         }
+        cursor = NewTile("Cursor", 1900, 1f);
+        ghost = NewSprite("Ghost", grid.transform, "field_soil", 1901);
+        HideCursor();
+        grid.SetActive(false);
     }
 
-    public void StartReclaim()
+    SpriteRenderer NewTile(string name, int order, float size)
     {
-        Reclaiming = true;
-        Recenter();
-        Game.I.Hud.ShowReclaimGuide(true);
+        var tile = NewSprite(name, grid.transform, "tile_ground", order);
+        tile.transform.localScale = Vector3.one * (TileGrid.Width / 4.42f * size); // 그림 속 마름모의 폭이 4.42
+        return tile;
     }
 
-    public void StopReclaim()
+    public void StartBuild()
     {
-        Reclaiming = false;
-        Game.I.Hud.ShowReclaimGuide(false);
+        Game.I.Shop.Close();
+        Game.I.Seeds.Close();
+        Game.I.Info.Close();
+        SetBuilding(true);
     }
 
-    /// 고른 땅을 개간. 골드는 이때 빠져나가고, 이어서 무엇을 심을지 물어봄
-    public void ReclaimField(Field field)
+    public void StopBuild() => SetBuilding(false);
+
+    void SetBuilding(bool on)
     {
+        Building = on;
+        HideCursor();
+        grid.SetActive(on);
+        Game.I.Build.Show(on);
+        Game.I.Hud.SelectTab(on ? Hud.BuildTab : Hud.HomeTab);
+        RefreshGrid();
+    }
+
+    void RefreshGrid()
+    {
+        foreach (var pair in gridTiles) pair.Value.enabled = CanBuild(pair.Key);
+    }
+
+    /// 이 칸에 경작지를 놓을 수 있는지. moving: 지금 옮기는 중인 밭 (자기 자리는 빈 칸으로 침)
+    public bool CanBuild(Vector2Int cell, Field moving = null)
+        => TileGrid.InBounds(cell) && !blocked.Contains(cell) && !Fields.Exists(f => f != moving && f.Cell == cell);
+
+    /// 끌고 있는 동안 놓일 칸을 보여 줌. moving이 없으면 새 경작지
+    public void ShowCursor(Vector2 world, Field moving)
+    {
+        var cell = TileGrid.CellAt(world);
+        bool ok = CanBuild(cell, moving) && (moving != null || (NextLandPrice >= 0 && Game.I.State.Gold >= NextLandPrice));
+        cursor.enabled = true;
+        cursor.transform.localPosition = TileGrid.Center(cell);
+        cursor.color = ok ? new Color(0.45f, 1f, 0.45f, 0.45f) : new Color(1f, 0.35f, 0.3f, 0.5f);
+        ghost.enabled = moving == null;
+        ghost.color = ok ? new Color(1f, 1f, 1f, 0.75f) : new Color(1f, 0.45f, 0.45f, 0.6f);
+        ghost.transform.localPosition = TileGrid.Center(cell);
+        if (moving != null) moving.ShowAt(cell);
+    }
+
+    public void HideCursor() => cursor.enabled = ghost.enabled = false;
+
+    /// 새 경작지를 놓음. 골드는 이때 빠져나감
+    public void PlaceField(Vector2 world)
+    {
+        HideCursor();
+        var game = Game.I;
+        var cell = TileGrid.CellAt(world);
         int price = NextLandPrice;
-        StopReclaim();
-        if (price < 0 || !Game.I.State.TrySpend(price)) return;
-        field.Reclaim();
-        Game.I.Seeds.OpenPlant(field);
+        if (price < 0) { game.Hud.Toast($"경작지는 {MaxFields}개까지 놓을 수 있어요!"); return; }
+        if (!CanBuild(cell)) { game.Hud.Toast("여기에는 놓을 수 없어요!"); return; }
+        if (!game.State.TrySpend(price)) { game.Hud.Toast("골드가 부족해요. 양에게 밥을 주고 동전을 모아 보세요!"); return; }
+
+        var field = NewChild($"Field {Fields.Count + 1}", transform).AddComponent<Field>();
+        field.Init(cell);
+        Fields.Add(field);
+        field.Placed();
+        game.State.Quest.Report(QuestKind.Build, 1);
+        AfterLayoutChanged();
+    }
+
+    /// 옮기던 밭을 내려놓음. 놓을 수 없는 칸이면 원래 자리로. 심어 둔 작물은 그대로
+    public void MoveField(Field field, Vector2 world)
+    {
+        HideCursor();
+        var cell = TileGrid.CellAt(world);
+        if (!CanBuild(cell, field)) { field.ShowAt(field.Cell); return; }
+        bool changed = cell != field.Cell;
+        field.MoveTo(cell);
+        if (changed) field.Placed();
+        AfterLayoutChanged();
+    }
+
+    void AfterLayoutChanged()
+    {
+        RefreshGrid();
+        // 밭이 생긴 자리에 서 있던 양은 비켜 줌
+        foreach (var sheep in Flock)
+            if (!CanStand(sheep.transform.position)) sheep.StepAside();
     }
 
     public Field FieldAt(Vector2 world)
@@ -197,8 +249,8 @@ public class Farm : MonoBehaviour
         var spot = PastureSpot(world);
         float fence = Mathf.Abs(spot.x) + Mathf.Abs(spot.y);
         if (fence > PastureInside && fence < 1.2f) return false;
-        var d = (world - FieldArea) / FieldScale;
-        if (Mathf.Abs(d.x) / 2.1f + Mathf.Abs(d.y) / 1.05f < Rows + 0.4f) return false;
+        foreach (var field in Fields)
+            if (field.Contains(world, 1.3f)) return false;
         foreach (var prop in props)
             if (Mathf.Abs(world.x - prop.x) < 0.9f && Mathf.Abs(world.y - prop.y) < 0.3f) return false;
         return true;

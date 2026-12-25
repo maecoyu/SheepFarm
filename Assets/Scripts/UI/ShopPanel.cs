@@ -81,7 +81,7 @@ public class ShopPanel : MonoBehaviour
         var top = new Vector2(0.5f, 1f);
 
         var title = Ui.Text("Name", t, 44, TextAnchor.MiddleCenter, Art.Outline);
-        title.text = "밭 1칸 개간";
+        title.text = "경작지 1칸";
         Ui.Place(title.rectTransform, top, Ui.Center, new Vector2(0f, -56f), new Vector2(360f, 50f));
         var picture = Ui.Image("Picture", t, "field_soil", Color.white);
         picture.preserveAspect = true;
@@ -95,7 +95,7 @@ public class ShopPanel : MonoBehaviour
         Ui.Place(buyButton.rectTransform, new Vector2(0.5f, 0f), Ui.Center, new Vector2(0f, 88f), new Vector2(320f, 112f));
 
         var help = Ui.Text("Help", window, 34, TextAnchor.UpperLeft, Art.Outline);
-        help.text = "거친 땅을 밭으로 바꿔요.\n\n1. 가격 버튼을 누르고\n2. 목장에서 개간할 땅을\n    직접 골라 주세요.\n\n밭이 생기면 원하는\n작물을 심을 수 있어요!";
+        help.text = "작물을 심는 땅이에요.\n\n1. 가격 버튼을 누르고\n2. 목장의 원하는 칸에\n    직접 놓아 주세요.\n\n'건설/배치'에서도 놓거나\n옮길 수 있어요!";
         Ui.Place(help.rectTransform, left, left, new Vector2(725f, -170f), new Vector2(470f, 480f));
     }
 
@@ -104,7 +104,7 @@ public class ShopPanel : MonoBehaviour
     public void Open()
     {
         var game = Game.I;
-        game.Farm.StopReclaim();
+        game.Farm.StopBuild();
         game.Seeds.Close();
         game.Info.Close();
         root.gameObject.SetActive(true);
@@ -125,7 +125,7 @@ public class ShopPanel : MonoBehaviour
             return;
         }
         Close();
-        game.Farm.StartReclaim();
+        game.Farm.StartBuild();
     }
 
     void Refresh()
@@ -133,8 +133,8 @@ public class ShopPanel : MonoBehaviour
         var game = Game.I;
         int price = game.Farm.NextLandPrice;
         goldText.text = game.State.Gold.ToString("N0");
-        ownedText.text = $"내 밭 {game.Farm.OwnedFields} / {game.Farm.Fields.Count}칸";
-        priceText.text = price < 0 ? "모두 개간했어요" : $"{price:N0} 골드";
+        ownedText.text = $"내 밭 {game.Farm.Fields.Count} / {game.Farm.MaxFields}칸";
+        priceText.text = price < 0 ? "모두 놓았어요" : $"{price:N0} 골드";
         priceText.fontSize = price < 0 ? 36 : 46;
         bool canBuy = price >= 0 && game.State.Gold >= price;
         buyButton.color = canBuy ? new Color(0.65f, 0.9f, 0.52f) : new Color(0.82f, 0.79f, 0.75f);

@@ -18,7 +18,7 @@ public class GameConfig : ScriptableObject
     [Header("밭")]
     [Tooltip("켜면 수확한 뒤 같은 작물이 자동으로 다시 심어집니다. 끄면 매번 빈 밭이 되어 직접 심어야 합니다")]
     public bool autoReplant = true;
-    [Tooltip("땅 개간 가격. 첫 번째 칸부터 순서대로 (밭은 최대 9칸)")]
+    [Tooltip("경작지 가격. 첫 번째부터 순서대로. 줄을 추가하면 놓을 수 있는 경작지도 그만큼 늘어납니다")]
     public int[] landPrices = { 50, 100, 150, 250, 400, 600, 850, 1150, 1500 };
     [Tooltip("처음 시작할 때 가진 골드. 첫 번째 땅 가격보다 크거나 같아야 합니다")]
     public int startGold = 100;

@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
-/// 상단 재화 바, 가이드 퀘스트 배너, 하단 5탭, 토스트 메시지, 개간 안내
+/// 상단 재화 바, 가이드 퀘스트 배너, 하단 5탭, 토스트 메시지
 public class Hud : MonoBehaviour
 {
     // UI가 차지하는 높이와 간격 (UI 단위)
@@ -22,7 +22,7 @@ public class Hud : MonoBehaviour
     UiBar expBar, questBar;
     Image toastPanel;
     readonly RectTransform[] tabs = new RectTransform[5];
-    RectTransform reclaimGuide;
+    public const int HomeTab = 2, BuildTab = 4;
 
     float shownGold, goldPop, crystalPop, toastTime;
 
@@ -49,7 +49,6 @@ public class Hud : MonoBehaviour
         BuildQuest();
         BuildTabs();
         BuildToast();
-        BuildReclaimGuide();
 
         screen.Changed += Layout;
         Layout();
@@ -127,10 +126,9 @@ public class Hud : MonoBehaviour
         string[] icons = { "icon_shop", "icon_book", "icon_home", "icon_upgrade", "icon_build" };
         for (int i = 0; i < 5; i++)
         {
-            bool home = i == 2;
             int index = i;
             string label = names[i];
-            var tab = Ui.Image("Tab " + label, tabBar, "ui_fill", home ? new Color(1f, 0.8f, 0.86f) : new Color(1f, 1f, 1f, 0f));
+            var tab = Ui.Image("Tab " + label, tabBar, "ui_fill", new Color(1f, 1f, 1f, 0f));
             Ui.Clickable(tab, () => OnTab(index));
             tabs[i] = tab.rectTransform;
             var icon = Ui.Image("Icon", tab.transform, icons[i], Color.white);
@@ -147,18 +145,6 @@ public class Hud : MonoBehaviour
         toastText = Ui.Text("Text", toastPanel.transform, 38, TextAnchor.MiddleCenter, Color.white);
         Ui.Place(toastText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 60f));
         toastPanel.gameObject.SetActive(false);
-    }
-
-    void BuildReclaimGuide()
-    {
-        var panel = Ui.Image("Reclaim Guide", screen.Frame, "ui_panel", new Color(0.85f, 1f, 0.75f));
-        reclaimGuide = panel.rectTransform;
-        var text = Ui.Text("Text", reclaimGuide, 40, TextAnchor.MiddleLeft, Art.Outline);
-        text.text = "개간할 땅을 골라 주세요";
-        Ui.Place(text.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(40f, 0f), new Vector2(480f, 50f));
-        var cancel = Ui.TextButton("취소", reclaimGuide, new Color(1f, 0.8f, 0.86f), 36, () => Game.I.Farm.StopReclaim(), out _);
-        Ui.Place(cancel.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-16f, 0f), new Vector2(150f, 72f));
-        reclaimGuide.gameObject.SetActive(false);
     }
 
     // ---------------------------------------------------------------- 배치 (화면 크기가 바뀔 때마다 호출)
@@ -184,7 +170,6 @@ public class Hud : MonoBehaviour
         Ui.Place(questSub.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-32f, -24f), new Vector2(180f, 44f));
 
         Ui.Place(toastPanel.rectTransform, top, top, new Vector2(0f, -TopBarHeight - 40f), new Vector2(860f, 84f));
-        Ui.Place(reclaimGuide, top, top, new Vector2(0f, -TopBarHeight - 40f), new Vector2(680f, 104f));
     }
 
     // ---------------------------------------------------------------- 동작
@@ -192,19 +177,21 @@ public class Hud : MonoBehaviour
     /// 이 화면 좌표가 상단 바·배너·탭 위인지
     public bool Blocks(Vector2 pixel)
         => !screen.InFrame(pixel) || Ui.Contains(topBar, pixel) || Ui.Contains(quest, pixel)
-           || Ui.Contains(tabBar, pixel) || Ui.Contains(reclaimGuide, pixel);
+           || Ui.Contains(tabBar, pixel);
 
-    public void ShowReclaimGuide(bool show)
+    /// 지금 있는 화면의 탭을 분홍색으로
+    public void SelectTab(int index)
     {
-        reclaimGuide.gameObject.SetActive(show);
-        if (show) { toastTime = 0f; toastPanel.gameObject.SetActive(false); }
+        for (int i = 0; i < tabs.Length; i++)
+            tabs[i].GetComponent<Image>().color = i == index ? new Color(1f, 0.8f, 0.86f) : new Color(1f, 1f, 1f, 0f);
     }
 
     void OnTab(int index)
     {
         string[] names = { "상점", "도감", "목장", "강화/연구", "건설/배치" };
         if (index == 0) Game.I.Shop.Open();
-        else if (index == 2) Game.I.Farm.Recenter();
+        else if (index == HomeTab) { Game.I.Farm.StopBuild(); Game.I.Farm.Recenter(); }
+        else if (index == BuildTab) { if (Game.I.Farm.Building) Game.I.Farm.StopBuild(); else Game.I.Farm.StartBuild(); }
         else ComingSoon(names[index]);
     }
 
@@ -213,6 +200,8 @@ public class Hud : MonoBehaviour
         toastText.text = message;
         toastTime = 2f;
         toastPanel.gameObject.SetActive(true);
+        // 건설 띠를 가리지 않도록 그 아래에
+        toastPanel.rectTransform.anchoredPosition = new Vector2(0f, -TopBarHeight - (Game.I.Farm.Building ? 200f : 40f));
     }
 
     public void ComingSoon(string label) => Toast($"'{label}' 기능은 준비 중이에요!");
