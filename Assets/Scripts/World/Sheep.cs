@@ -1,6 +1,7 @@
 using UnityEngine;
 
 /// 솜사탕 양. 돌아다니다가 → 풀을 먹고 → 배부르면 몸을 부르르 털고 뿅 뛰면서 솜사탕 털을 뿜습니다.
+/// 길게 누르면 등 털을 잡혀 들어 올려지고(Held), 내려놓은 곳에서 지냅니다.
 /// 여기서는 "언제 어떤 동작을 할지"만 정합니다. 동작의 모양은 애니메이션 클립(Assets/Sheep/Animations)에 있습니다.
 public class Sheep : MonoBehaviour
 {
@@ -33,10 +34,26 @@ public class Sheep : MonoBehaviour
     bool released;
     float shownFullness;
 
+    // ---- 집어 올리기
+    const float LiftHeight = 0.7f;               // Held 클립이 몸을 띄우는 높이
+    const float GrabHeight = LiftHeight + 2.5f;  // 발밑에서 손가락(잡힌 털 끝)까지
+    const float LandDuration = 0.4f;
+    const int CarryOrder = 3000;                 // 들려 있는 동안은 목장의 모든 것보다 앞에
+
+    public bool Held { get; private set; }
+    public Vector2 Spot => spot;
+    Vector2 home;                    // 마지막으로 내려놓은 자리
+    Vector2 heldAt, carryTo;         // 들려 있는 동안의 위치와 목표 (월드, 발밑 기준)
+    Vector2 landing, shownLanding;   // 내려놓일 자리. 그림자로 보여 줌
+    float swing, swingSpeed;         // 잡힌 곳을 중심으로 흔들리는 각도
+    float dropTime, dropLength;      // dropLength가 0보다 크면 떨어지는 중
+    float landTime = 99f;            // 땅에 닿은 뒤 지난 시간
+    bool Airborne => Held || dropLength > 0f;
+
     public void Init(Farm farm, Color wool, Vector2 startSpot)
     {
         this.farm = farm;
-        spot = goal = startSpot;
+        spot = goal = home = startSpot;
         facing = startSpot.x < 0f ? 1f : -1f;
         waitTime = Random.Range(0.5f, 2f);
 
@@ -62,7 +79,7 @@ public class Sheep : MonoBehaviour
         incoming = Mathf.Max(0f, incoming - food);
         Fullness += food;
         eatTime = 0f;
-        if (eatMotion < 0f) eatMotion = 0f;
+        if (eatMotion < 0f && !Held) eatMotion = 0f;
         Game.I.Sfx.Play(Sfx.Clip.Munch, Random.Range(0.9f, 1.2f), 0.35f);
         if (mealFinished)
         {
@@ -74,9 +91,12 @@ public class Sheep : MonoBehaviour
     void Update()
     {
         eatTime += Time.deltaTime;
+        landTime += Time.deltaTime;
         walking = false;
 
-        if (shakeTime >= 0f) UpdateShake();
+        if (Held) UpdateHeld();
+        else if (dropLength > 0f) UpdateDrop();
+        else if (shakeTime >= 0f) UpdateShake();
         else if (Fullness >= Full - 0.01f && eatTime > EatDuration + 0.1f) StartShake();
         else if (eatMotion >= 0f)
         {
@@ -93,7 +113,9 @@ public class Sheep : MonoBehaviour
 
     void ChooseMotion()
     {
-        var motion = shakeTime >= 0f ? SheepMotion.Shake
+        if (dropLength > 0f) return; // 내려놓을 때 이미 동작을 골랐음
+        var motion = Held ? SheepMotion.Held
+            : shakeTime >= 0f ? SheepMotion.Shake
             : eatMotion >= 0f ? SheepMotion.Eat
             : jumpTime > 0f ? SheepMotion.Jump
             : walking ? (running ? SheepMotion.Run : SheepMotion.Walk)
@@ -130,8 +152,18 @@ public class Sheep : MonoBehaviour
         float bestDistance = -1f;
         for (int tries = 0; tries < 12; tries++)
         {
-            var p = new Vector2(Random.Range(-0.62f, 0.62f), Random.Range(-0.6f, 0.4f));
-            if (Mathf.Abs(p.x) + Mathf.Abs(p.y) > 0.64f) continue;
+            Vector2 p;
+            if (Mathf.Abs(home.x) + Mathf.Abs(home.y) <= Farm.PastureInside)
+            {
+                p = new Vector2(Random.Range(-0.62f, 0.62f), Random.Range(-0.6f, 0.4f));
+                if (Mathf.Abs(p.x) + Mathf.Abs(p.y) > 0.64f) continue;
+            }
+            else
+            {
+                // 울타리 밖에 내려놓은 양은 그 자리 근처에서만 돌아다님
+                p = home + Random.insideUnitCircle * 0.25f;
+                if (!farm.CanStand(farm.PasturePoint(p)) || !farm.CanStand(farm.PasturePoint((spot + p) / 2f))) continue;
+            }
             float distance = 9f;
             foreach (var other in farm.Flock)
                 if (other != this) distance = Mathf.Min(distance, Mathf.Min((other.goal - p).magnitude, (other.spot - p).magnitude));
@@ -140,6 +172,71 @@ public class Sheep : MonoBehaviour
         }
         return best;
     }
+
+    // ---------------------------------------------------------------- 집어 올리기
+
+    /// 손가락(월드 좌표)이 양의 몸 위인지
+    public bool Contains(Vector2 world)
+        => (world - (Vector2)transform.position - new Vector2(0f, 1.15f)).magnitude < 1.2f;
+
+    public void PickUp()
+    {
+        ReleaseWool(); // 털던 중이었다면 나올 털은 잃어버리지 않도록 먼저 내보냄
+        shakeTime = eatMotion = -1f;
+        jumpTime = dropLength = 0f;
+        running = false;
+        landTime = 99f;
+        Held = true;
+        heldAt = carryTo = landing = shownLanding = transform.localPosition;
+        swing = swingSpeed = 0f;
+        Game.I.Sfx.Play(Sfx.Clip.Harvest, 1.5f);
+    }
+
+    /// 손가락이 잡힌 털 끝에 오도록 따라감
+    public void Carry(Vector2 finger) => carryTo = finger - new Vector2(0f, GrabHeight);
+
+    public void Drop()
+    {
+        if (!Held) return;
+        Held = false;
+        landing = farm.LandingSpot(heldAt, this);
+        spot = goal = home = farm.PastureSpot(landing);
+        dropTime = 0f;
+        dropLength = 0.16f + (landing - heldAt).magnitude * 0.06f; // 먼 자리로 비켜 갈수록 오래
+        rig.Speed = 1f;
+        rig.Play(SheepMotion.Idle, dropLength);
+    }
+
+    void UpdateHeld()
+    {
+        float dt = Mathf.Min(Time.deltaTime, 0.033f);
+        var before = heldAt;
+        heldAt = Vector2.Lerp(heldAt, carryTo, 1f - Mathf.Exp(-18f * dt));
+        spot = farm.PastureSpot(heldAt);
+
+        // 끌려가는 반대쪽으로 몸이 처지고, 멈추면 추처럼 흔들리다 잦아듦
+        float pull = dt > 0f ? Mathf.Clamp((heldAt.x - before.x) / dt * -4f, -35f, 35f) : 0f;
+        swingSpeed += ((pull - swing) * 110f - swingSpeed * 8f) * dt;
+        swing += swingSpeed * dt;
+
+        landing = farm.LandingSpot(heldAt, this);
+        shownLanding = Vector2.Lerp(shownLanding, landing, 1f - Mathf.Exp(-20f * dt));
+    }
+
+    void UpdateDrop()
+    {
+        dropTime += Time.deltaTime;
+        swing = Mathf.Lerp(swing, 0f, dropTime / dropLength);
+        shownLanding = landing;
+        if (dropTime < dropLength) return;
+        dropLength = 0f;
+        swing = 0f;
+        landTime = 0f;
+        waitTime = Random.Range(0.8f, 1.6f);
+        Game.I.Sfx.Play(Sfx.Clip.Poof, 1.4f, 0.3f);
+    }
+
+    // ---------------------------------------------------------------- 털기
 
     void StartShake()
     {
@@ -172,8 +269,16 @@ public class Sheep : MonoBehaviour
 
     void Draw()
     {
-        transform.localPosition = farm.PasturePoint(spot);
-        int order = Farm.OrderFor(transform.position.y);
+        float hop = 0f;
+        if (Held) transform.localPosition = heldAt;
+        else if (dropLength > 0f)
+        {
+            float t = dropTime / dropLength;
+            transform.localPosition = Vector2.Lerp(heldAt, landing, t);
+            hop = (landing - heldAt).magnitude * 0.25f * 4f * t * (1f - t); // 멀리 비켜 갈 때는 폴짝
+        }
+        else transform.localPosition = farm.PasturePoint(spot);
+        int order = Airborne ? CarryOrder : Farm.OrderFor(transform.position.y);
         rig.SortingOrder = order;
 
         // 먹은 직후: 1.2배로 빵빵 → 출렁이며 복귀 (배가 부푸는 느낌이라 클립과 별개로 겹쳐서 적용)
@@ -186,20 +291,33 @@ public class Sheep : MonoBehaviour
             float wobble = Mathf.Sin(t * Mathf.PI * 4f) * (1f - t) * 0.1f;
             scale = new Vector2(1f + grow + wobble, 1f + grow - wobble);
         }
+        if (landTime < LandDuration)
+        {
+            float t = landTime / LandDuration;
+            float squash = Mathf.Cos(t * Mathf.PI * 3f) * (1f - t) * 0.16f; // 털썩! 하고 납작해졌다가 출렁
+            scale = Vector2.Scale(scale, new Vector2(1f + squash, 1f - squash));
+        }
         rig.transform.localScale = new Vector3(scale.x * facing, scale.y, 1f);
+        // 발밑이 아니라 잡힌 털 끝을 중심으로 회전
+        var turn = Quaternion.Euler(0f, 0f, swing);
+        var grab = new Vector3(0f, GrabHeight, 0f);
+        rig.transform.localRotation = turn;
+        rig.transform.localPosition = grab - turn * grab + new Vector3(0f, hop, 0f);
 
         // 높이 뛸수록 그림자는 작고 옅게
         float air = Mathf.Clamp01(rig.Lift / 1.2f);
         shadow.transform.localScale = new Vector3(1.05f * scale.x * (1f - air * 0.4f), 0.75f * (1f - air * 0.4f), 1f);
-        shadow.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+        var ground = Airborne ? shownLanding - (Vector2)transform.localPosition : Vector2.zero;
+        shadow.transform.localPosition = new Vector3(ground.x, ground.y + 0.08f, 0f);
 
         shownFullness = Mathf.MoveTowards(shownFullness, Mathf.Min(Full, Fullness), 260f * Time.deltaTime);
         float ratio = shownFullness / Full;
         bar.Color = Color.Lerp(new Color(1f, 0.65f, 0.4f), new Color(0.62f, 0.9f, 0.5f), ratio);
         bar.Set(ratio, order + 1500);
+        bar.Root.SetActive(!Airborne);
 
         // 배고프면 말풍선
-        bool hungry = ExpectedFullness < 50f && shakeTime < 0f && eatTime > 1.2f;
+        bool hungry = ExpectedFullness < 50f && shakeTime < 0f && eatTime > 1.2f && !Airborne;
         bubble.gameObject.SetActive(hungry);
         if (hungry)
         {

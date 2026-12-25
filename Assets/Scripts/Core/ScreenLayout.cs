@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// 가로형(16:9) 화면 틀을 관리합니다.
 /// PC에서는 창 안에 16:9 틀을 그리고, 휴대폰에서는 화면 전체를 씁니다.
 ///
-/// 단위 약속: 게임 월드 1칸 = UI 100단위. 덕분에 월드 ↔ UI 좌표 변환이 간단합니다.
+/// 단위 약속: 확대 배율이 1일 때 게임 월드 1칸 = UI 100단위. 덕분에 월드 ↔ UI 좌표 변환이 간단합니다.
 public class ScreenLayout : MonoBehaviour
 {
     public const float UiPerWorld = 100f;
@@ -16,6 +16,12 @@ public class ScreenLayout : MonoBehaviour
     public Camera Cam { get; private set; }
     /// 틀의 크기 (UI 단위)
     public Vector2 Size { get; private set; }
+    /// 확대 배율. 1 = 기본, 클수록 크게 보임. UI 크기에는 영향을 주지 않음
+    public float Zoom { get; private set; } = 1f;
+    /// 지금 배율에서 월드 1칸이 차지하는 UI 단위
+    float UiScale => UiPerWorld * Zoom;
+    /// 화면에 보이는 월드 크기의 절반
+    public Vector2 HalfView => Size / 2f / UiScale;
 
     public event Action Changed;
 
@@ -80,17 +86,24 @@ public class ScreenLayout : MonoBehaviour
 
         Cam.rect = new Rect(framePixels.x / Screen.width, framePixels.y / Screen.height,
             framePixels.width / Screen.width, framePixels.height / Screen.height);
-        Cam.orthographicSize = Size.y / 2f / UiPerWorld;
+        Cam.orthographicSize = HalfView.y;
 
         Changed?.Invoke();
     }
 
+    /// 카메라가 보는 범위만 바꾸므로 아이소메트릭 타일의 2:1 비율은 그대로 유지됨
+    public void SetZoom(float zoom)
+    {
+        Zoom = zoom;
+        Cam.orthographicSize = HalfView.y;
+    }
+
     public Vector2 ScreenToWorld(Vector2 pixel)
-        => (Vector2)Cam.transform.position + (pixel - framePixels.center) / scale / UiPerWorld;
+        => (Vector2)Cam.transform.position + (pixel - framePixels.center) / scale / UiScale;
 
     /// 월드 좌표 → 틀 가운데를 (0,0)으로 하는 UI 좌표
-    public Vector2 WorldToUi(Vector2 world) => (world - (Vector2)Cam.transform.position) * UiPerWorld;
-    public Vector2 UiToWorld(Vector2 ui) => ui / UiPerWorld + (Vector2)Cam.transform.position;
+    public Vector2 WorldToUi(Vector2 world) => (world - (Vector2)Cam.transform.position) * UiScale;
+    public Vector2 UiToWorld(Vector2 ui) => ui / UiScale + (Vector2)Cam.transform.position;
 
     public bool InFrame(Vector2 pixel) => framePixels.Contains(pixel);
 }

@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// 날아다니는 작물, 솜사탕 털, 동전, 반짝이처럼 UI 위까지 날아가야 하는 연출.
-/// 좌표는 "틀 가운데 = (0,0)" 인 UI 단위입니다.
+/// 좌표는 "틀 가운데 = (0,0)" 인 UI 단위입니다. 목장 안에서 생기는 연출은 확대 배율(Zoom)만큼 같이 커집니다.
 public class FxLayer : MonoBehaviour
 {
     class Item
@@ -75,9 +75,9 @@ public class FxLayer : MonoBehaviour
         Play(sprite, 92f, delay, 0.55f, (img, t) =>
         {
             var rt = img.rectTransform;
-            rt.anchoredPosition = Ease.Arc(screen.WorldToUi(fromWorld), screen.WorldToUi(toWorld()), height, Mathf.Lerp(t, Ease.InQuad(t), 0.4f));
+            rt.anchoredPosition = Ease.Arc(screen.WorldToUi(fromWorld), screen.WorldToUi(toWorld()), height * screen.Zoom, Mathf.Lerp(t, Ease.InQuad(t), 0.4f));
             rt.localRotation = Quaternion.Euler(0f, 0f, spin * t);
-            rt.localScale = Vector3.one * Mathf.Lerp(1.15f, 0.75f, t);
+            rt.localScale = Vector3.one * Mathf.Lerp(1.15f, 0.75f, t) * screen.Zoom;
         }, onArrive);
     }
 
@@ -91,12 +91,12 @@ public class FxLayer : MonoBehaviour
             float up = Ease.OutQuad(t);
             var p = new Vector2(Mathf.Lerp(fromWorld.x, apexWorld.x, t), Mathf.Lerp(fromWorld.y, apexWorld.y, up));
             img.rectTransform.anchoredPosition = screen.WorldToUi(p);
-            img.rectTransform.localScale = Vector3.one * Mathf.LerpUnclamped(0.3f, 1f, Ease.OutBack(Mathf.Min(1f, t * 1.6f)));
+            img.rectTransform.localScale = Vector3.one * Mathf.LerpUnclamped(0.3f, 1f, Ease.OutBack(Mathf.Min(1f, t * 1.6f))) * screen.Zoom;
             img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, spin * t);
         }, () =>
         {
             Sparkles(apexWorld, 5);
-            CoinFly(screen.WorldToUi(apexWorld), gold, 0f);
+            CoinFly(screen.WorldToUi(apexWorld), gold, 0f, true);
         });
     }
 
@@ -114,7 +114,8 @@ public class FxLayer : MonoBehaviour
         }
     }
 
-    void CoinFly(Vector2 fromUi, int gold, float delay)
+    /// fromFarm: 목장에서 나온 동전. 확대 배율에 맞는 크기로 시작해 골드 아이콘 크기로 바뀌며 날아감
+    void CoinFly(Vector2 fromUi, int gold, float delay, bool fromFarm = false)
     {
         // 카메라가 도중에 움직여도 어색하지 않도록 월드 좌표로 기억
         var fromWorld = screen.UiToWorld(fromUi);
@@ -123,10 +124,11 @@ public class FxLayer : MonoBehaviour
         {
             float hold = 0.2f; // 정점에서 잠깐 반짝! 하고 멈춤
             var from = screen.WorldToUi(fromWorld);
+            float startScale = fromFarm ? screen.Zoom : 1f;
             if (t < hold)
             {
                 img.rectTransform.anchoredPosition = from;
-                img.rectTransform.localScale = Vector3.one * Mathf.LerpUnclamped(0.6f, 1.15f, Ease.OutBack(t / hold));
+                img.rectTransform.localScale = Vector3.one * Mathf.LerpUnclamped(0.6f, 1.15f, Ease.OutBack(t / hold)) * startScale;
                 return;
             }
             float k = Ease.InQuad((t - hold) / (1f - hold));
@@ -135,7 +137,7 @@ public class FxLayer : MonoBehaviour
             p.x += 4f * bend * k * (1f - k);
             img.rectTransform.anchoredPosition = p;
             float flip = Mathf.Abs(Mathf.Cos(k * Mathf.PI * 3f)); // 동전이 빙글 도는 느낌
-            float size = Mathf.Lerp(1.15f, 0.85f, k);
+            float size = Mathf.Lerp(1.15f * startScale, 0.85f, k);
             img.rectTransform.localScale = new Vector3(size * Mathf.Lerp(0.25f, 1f, flip), size, 1f);
         }, () =>
         {
@@ -169,8 +171,8 @@ public class FxLayer : MonoBehaviour
             Play("sparkle", UnityEngine.Random.Range(26f, 48f), 0f, 0.45f, (img, t) =>
             {
                 img.color = color;
-                img.rectTransform.anchoredPosition = screen.WorldToUi(world) + (Vector2)dir * Ease.OutQuad(t);
-                img.rectTransform.localScale = Vector3.one * Mathf.Sin(t * Mathf.PI);
+                img.rectTransform.anchoredPosition = screen.WorldToUi(world) + (Vector2)dir * (Ease.OutQuad(t) * screen.Zoom);
+                img.rectTransform.localScale = Vector3.one * (Mathf.Sin(t * Mathf.PI) * screen.Zoom);
             });
         }
     }
@@ -179,8 +181,8 @@ public class FxLayer : MonoBehaviour
     {
         Play("heart", 54f, 0f, 0.8f, (img, t) =>
         {
-            img.rectTransform.anchoredPosition = screen.WorldToUi(world) + new Vector2(Mathf.Sin(t * 8f) * 12f, 90f * Ease.OutQuad(t));
-            img.rectTransform.localScale = Vector3.one * Mathf.Min(1f, t * 6f);
+            img.rectTransform.anchoredPosition = screen.WorldToUi(world) + new Vector2(Mathf.Sin(t * 8f) * 12f, 90f * Ease.OutQuad(t)) * screen.Zoom;
+            img.rectTransform.localScale = Vector3.one * Mathf.Min(1f, t * 6f) * screen.Zoom;
             img.color = new Color(1f, 1f, 1f, Mathf.Clamp01((1f - t) * 3f));
         });
     }

@@ -1,39 +1,132 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 /// 마우스/손가락 입력.
 /// - 밭에서 시작한 드래그: 수확 (씨앗 선택창이 열려 있으면 심기)
 /// - 씨앗 카드에서 시작한 드래그: 훑은 밭에 심기
 /// - 빈 땅에서 시작한 드래그: 카메라 이동
+/// - 양을 길게 누르기: 집어 올림. 그대로 끌고 가서 손을 떼면 내려놓음
+/// - 두 손가락을 벌리거나 오므리기 / 마우스 휠: 확대/축소 (두 손가락을 같이 움직이면 카메라 이동)
 /// - 짧게 터치: 황무지 → 상점, 빈 밭 → 씨앗 선택, 자라는 밭 → 정보창
+[DefaultExecutionOrder(-50)] // 입력을 가장 먼저 처리해 같은 프레임에 화면에 반영
 public class PointerController : MonoBehaviour
 {
-    enum Drag { None, Harvest, Paint, Seed, Pan }
+    enum Drag { None, Harvest, Paint, Seed, Pan, Sheep }
 
     Drag drag;
     Vector2 startPixel, lastPixel;
     bool moved, acted, wasPressed;
     CropData seed;
+    Sheep pressed; // 누르고 있는 양. 손가락이 움직이지 않은 채 시간이 지나면 집어 올림
+    Sheep carried;
+
+    // 두 번째 손가락이 닿을 수 있으니, 첫 손가락이 닿자마자 수확·심기를 하지 않고 잠깐 기다림
+    const float PinchGrace = 0.08f;
+    float startTime;
+    bool touching;
+
+    // 두 손가락 동작. 두 손가락이 닿으면 시작하고, 모든 손가락을 떼면 끝남
+    bool pinching;
+    int fingerA, fingerB;
+    Vector2 lastCenter;
+    float lastSpread;
 
     void Update()
     {
+        UpdateWheel();
+        UpdatePinch();
+
         var pointer = Pointer.current; // 마우스와 터치를 똑같이 다룸
         if (pointer == null) return;
         var pixel = pointer.position.ReadValue();
-        bool pressed = pointer.press.isPressed;
+        bool down = pointer.press.isPressed;
 
-        if (pressed && !wasPressed) Begin(pixel);
-        if (pressed && drag != Drag.None) Move(pixel);
-        if (!pressed && wasPressed) End();
-        wasPressed = pressed;
+        touching = pointer is Touchscreen;
+        if (down && !wasPressed && !pinching) Begin(pixel);
+        if (down && drag != Drag.None) Move(pixel);
+        if (!down && wasPressed) End();
+        wasPressed = down;
     }
+
+    // ---------------------------------------------------------------- 확대/축소
+
+    void UpdateWheel()
+    {
+        var mouse = Mouse.current;
+        if (mouse == null) return;
+        float notches = Mathf.Clamp(mouse.scroll.ReadValue().y, -3f, 3f);
+        if (notches == 0f) return;
+        var game = Game.I;
+        var pixel = mouse.position.ReadValue();
+        if (game.UiBlocks(pixel)) return;
+        game.Farm.ZoomSmooth(Mathf.Pow(game.Config.zoomWheelStep, notches), pixel);
+    }
+
+    void UpdatePinch()
+    {
+        TouchControl a = null, b = null;
+        if (Touchscreen.current != null)
+            foreach (var touch in Touchscreen.current.touches)
+            {
+                if (!touch.isInProgress) continue;
+                if (a == null) a = touch;
+                else { b = touch; break; }
+            }
+
+        if (a == null) { pinching = false; return; }
+        if (!pinching && (b == null || !CanPinch(a, b))) return;
+
+        var center = a.position.ReadValue();
+        int idA = a.touchId.ReadValue(), idB = 0;
+        float spread = 0f;
+        if (b != null)
+        {
+            var other = b.position.ReadValue();
+            idB = b.touchId.ReadValue();
+            spread = Mathf.Max(1f, (other - center).magnitude);
+            center = (center + other) / 2f;
+        }
+
+        if (!pinching)
+        {
+            pinching = true;
+            CancelDrag();
+        }
+        else if (idA == fingerA && idB == fingerB) // 손가락이 바뀐 프레임에는 화면이 튀지 않도록 건너뜀
+        {
+            var game = Game.I;
+            if (b != null) game.Farm.Zoom(spread / lastSpread, lastCenter);
+            game.Farm.Pan(game.Screen.ScreenToWorld(center) - game.Screen.ScreenToWorld(lastCenter));
+        }
+        fingerA = idA;
+        fingerB = idB;
+        lastCenter = center;
+        lastSpread = spread;
+    }
+
+    /// 씨앗이나 양을 끌고 있거나 UI에서 시작한 손가락이면 확대/축소하지 않음
+    bool CanPinch(TouchControl a, TouchControl b)
+        => drag != Drag.Seed && drag != Drag.Sheep && !Game.I.UiBlocks(a.startPosition.ReadValue()) && !Game.I.UiBlocks(b.startPosition.ReadValue());
+
+    /// 첫 손가락이 하던 일을 멈춤 (짧은 터치로도 치지 않음)
+    void CancelDrag()
+    {
+        if (drag == Drag.Paint && acted) Game.I.Seeds.FinishPlanting();
+        drag = Drag.None;
+        pressed = null;
+    }
+
+    // ---------------------------------------------------------------- 한 손가락
 
     void Begin(Vector2 pixel)
     {
         var game = Game.I;
         startPixel = lastPixel = pixel;
+        startTime = Time.unscaledTime;
         moved = acted = false;
         drag = Drag.None;
+        pressed = null;
 
         if (!game.Shop.IsOpen && game.Seeds.IsOpen && (seed = game.Seeds.CropAt(pixel)) != null)
         {
@@ -48,20 +141,39 @@ public class PointerController : MonoBehaviour
 
         if (game.Farm.Reclaiming) drag = Drag.Pan;
         else if (game.Seeds.IsOpen) drag = game.Farm.FieldAt(world) != null ? Drag.Paint : Drag.Pan;
-        else drag = NearOwnedField(world) ? Drag.Harvest : Drag.Pan;
+        else
+        {
+            // 바로 움직이면 평소처럼 수확·카메라 이동, 가만히 누르고 있으면 집어 올리기
+            pressed = game.Farm.SheepAt(world);
+            drag = NearOwnedField(world) ? Drag.Harvest : Drag.Pan;
+        }
     }
 
-    void Move(Vector2 pixel)
+    void Move(Vector2 pixel, bool released = false)
     {
         var game = Game.I;
         // 손가락이 살짝 흔들린 것은 드래그로 치지 않음
         if ((pixel - startPixel).magnitude > UnityEngine.Screen.height * 0.02f) moved = true;
+        if (touching && !moved && !released && Time.unscaledTime - startTime < PinchGrace) return;
+        if (moved) pressed = null;
+        if (pressed != null && !released)
+        {
+            if (Time.unscaledTime - startTime < game.Config.sheepHoldSeconds) return;
+            carried = pressed;
+            pressed = null;
+            carried.PickUp();
+            drag = Drag.Sheep;
+        }
         Vector2 a = game.Screen.ScreenToWorld(lastPixel), b = game.Screen.ScreenToWorld(pixel);
 
         switch (drag)
         {
             case Drag.Pan:
                 if (moved) game.Farm.Pan(b - a);
+                break;
+            case Drag.Sheep:
+                game.Farm.EdgeScroll(pixel);
+                carried.Carry(game.Screen.ScreenToWorld(pixel));
                 break;
             case Drag.Harvest:
                 Sweep(a, b, field => { if (field.Ready) { field.Harvest(); acted = true; } });
@@ -88,9 +200,12 @@ public class PointerController : MonoBehaviour
     void End()
     {
         var game = Game.I;
+        if (drag == Drag.Harvest || drag == Drag.Paint) Move(lastPixel, true); // 아주 짧은 터치도 놓치지 않도록
         var ended = drag;
         drag = Drag.None;
+        pressed = null;
         if (ended == Drag.None) return;
+        if (ended == Drag.Sheep) { carried.Drop(); carried = null; return; }
 
         if (ended == Drag.Seed || ended == Drag.Paint)
         {

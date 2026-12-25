@@ -38,6 +38,7 @@ MonoBehaviour:
   startGold: 100
   sheepSpeed: 0.9
   eatPuffScale: 1.2
+  sheepHoldSeconds: 0.35
   puffsPerShake: 6
   goldPerPuff: 5
   expPerHarvest: 2
@@ -48,6 +49,9 @@ MonoBehaviour:
   questRewardGold: 50
   questRewardExp: 10
   questRewardCrystal: 1
+  zoomMin: 0.7
+  zoomMax: 2
+  zoomWheelStep: 1.15
   balloonMinInterval: 20
   balloonMaxInterval: 30
   balloonCrossSeconds: 10

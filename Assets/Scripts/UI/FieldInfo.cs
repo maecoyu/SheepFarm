@@ -71,9 +71,10 @@ public class FieldInfo : MonoBehaviour
 
         // 밭 바로 위에 띄우되 화면(위·아래 UI) 밖으로 나가지 않게
         var screen = Game.I.Screen;
-        var p = screen.WorldToUi(field.transform.position) + new Vector2(0f, 230f);
+        var p = screen.WorldToUi(field.transform.position) + new Vector2(0f, Size.y / 2f + 95f * screen.Zoom);
         float maxX = screen.Size.x / 2f - Size.x / 2f - 30f;
         float maxY = screen.Size.y / 2f - Hud.TopBarHeight - Hud.Gap * 2f - Size.y / 2f - 20f;
-        root.anchoredPosition = new Vector2(Mathf.Clamp(p.x, -maxX, maxX), Mathf.Min(p.y, maxY));
+        float minY = -screen.Size.y / 2f + Hud.BottomHeight + Hud.Gap * 2f + Size.y / 2f;
+        root.anchoredPosition = new Vector2(Mathf.Clamp(p.x, -maxX, maxX), Mathf.Clamp(p.y, minY, maxY));
     }
 }
