@@ -33,7 +33,7 @@ public class WoolMesh : MonoBehaviour
     public float puff;
     [Tooltip("위쪽 털과 아래쪽 털이 반대로 쏠리는 정도 (몸 털기)")]
     public float sway;
-    [Tooltip("위쪽 털이 잡혀서 위로 쭉 늘어나는 정도 (들어 올려졌을 때)")]
+    [Tooltip("털 전체가 잡혀서 위로 당겨지는 정도 (들어 올려졌을 때)")]
     public float pull;
 
     Mesh mesh;
@@ -173,11 +173,11 @@ public class WoolMesh : MonoBehaviour
             p.x += sway * half.y * 0.16f * height[i];
             if (pull != 0f)
             {
-                // 위로 갈수록, 가운데일수록 많이 끌려 올라가고 폭은 한 줌으로 모임
-                float top = Mathf.SmoothStep(0f, 1f, (height[i] + 0.3f) / 1.3f);
-                float side = (rest[i].x - center.x) / half.x * 2.2f;
-                p.y += pull * half.y * 0.45f * top * (0.3f + 0.7f * Mathf.Exp(-side * side));
-                p.x -= pull * 0.25f * top * top * (rest[i].x - center.x);
+                // 털 전체가 배에서 등까지 고르게 늘어나고, 등 가운데만 살짝 더 올라감
+                float up = (height[i] + 1f) / 2f;
+                float side = (rest[i].x - center.x) / half.x * 1.3f;
+                p.y += pull * half.y * (0.15f * up + 0.09f * up * up * Mathf.Exp(-side * side));
+                p.x -= pull * 0.1f * up * (rest[i].x - center.x);
             }
             vertices[i] = p;
             colors[i] = tint;

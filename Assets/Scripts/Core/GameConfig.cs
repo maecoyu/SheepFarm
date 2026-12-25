@@ -30,7 +30,7 @@ public class GameConfig : ScriptableObject
     public float eatPuffScale = 1.2f;
 
     [Tooltip("양을 몇 초 누르고 있어야 집어 올려지는지")]
-    [Range(0.15f, 1f)] public float sheepHoldSeconds = 0.35f;
+    [Range(0.1f, 1f)] public float sheepHoldSeconds = 0.18f;
 
     [Header("솜사탕 털 → 동전")]
     [Tooltip("양이 한 번 털 때 튀어나오는 솜사탕(동전) 개수")]

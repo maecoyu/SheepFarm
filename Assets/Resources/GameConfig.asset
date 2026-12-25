@@ -38,7 +38,7 @@ MonoBehaviour:
   startGold: 100
   sheepSpeed: 0.9
   eatPuffScale: 1.2
-  sheepHoldSeconds: 0.35
+  sheepHoldSeconds: 0.18
   puffsPerShake: 6
   goldPerPuff: 5
   expPerHarvest: 2

@@ -36,7 +36,7 @@ public class Sheep : MonoBehaviour
 
     // ---- 집어 올리기
     const float LiftHeight = 0.7f;               // Held 클립이 몸을 띄우는 높이
-    const float GrabHeight = LiftHeight + 2.5f;  // 발밑에서 손가락(잡힌 털 끝)까지
+    const float GrabHeight = LiftHeight + 2.4f;  // 발밑에서 손가락(잡힌 털 끝)까지
     const float LandDuration = 0.4f;
     const int CarryOrder = 3000;                 // 들려 있는 동안은 목장의 모든 것보다 앞에
 
