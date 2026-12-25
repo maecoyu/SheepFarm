@@ -13,6 +13,7 @@ public class SheepMotionViewer : MonoBehaviour
     {
         (SheepMotion.Idle, "가만히"), (SheepMotion.Walk, "걷기"), (SheepMotion.Run, "달리기"),
         (SheepMotion.Jump, "펄쩍펄쩍"), (SheepMotion.Shake, "털기 + 뿅"), (SheepMotion.Eat, "풀 먹기"),
+        (SheepMotion.Held, "들려서 버둥"),
     };
     static readonly Color On = new Color(1f, 0.86f, 0.55f);
     const float ShakeLength = 1.6f, ShakePause = 0.7f;
@@ -77,7 +78,7 @@ public class SheepMotionViewer : MonoBehaviour
         {
             var (kind, label) = Motions[i];
             var button = Ui.TextButton(label, screen.Frame, Color.white, 40, () => Select(kind), out _);
-            Ui.Place(button.rectTransform, bottom, Ui.Center, new Vector2((i - 2.5f) * 290f, 90f), new Vector2(270f, 110f));
+            Ui.Place(button.rectTransform, bottom, Ui.Center, new Vector2((i - (Motions.Length - 1) / 2f) * 262f, 90f), new Vector2(246f, 110f));
             buttons[kind] = button;
         }
 

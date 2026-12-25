@@ -37,12 +37,14 @@ public class SkyBalloon : MonoBehaviour
 
     void Move()
     {
-        float edge = Game.I.Screen.Size.x / 2f / ScreenLayout.UiPerWorld + 1.3f;
+        var screen = Game.I.Screen;
+        float edge = screen.Size.x / 2f / ScreenLayout.UiPerWorld + 1.3f;
         float x = Mathf.Lerp(-edge, edge, fromLeft ? flight : 1f - flight);
         float y = Farm.BalloonY + Mathf.Sin(flight * 20f) * 0.2f;
-        // 카메라를 옮겨도 항상 화면 위쪽을 지나가도록 카메라 기준으로 이동
-        var cam = (Vector2)Game.I.Screen.Cam.transform.position;
-        transform.position = cam + new Vector2(x, y + Game.I.Hud.PlayAreaOffset / ScreenLayout.UiPerWorld);
+        // 카메라를 옮기거나 확대/축소해도 항상 같은 크기로 화면 위쪽을 지나가도록 카메라 기준으로 이동
+        var cam = (Vector2)screen.Cam.transform.position;
+        transform.position = cam + new Vector2(x, y + Game.I.Hud.PlayAreaOffset / ScreenLayout.UiPerWorld) / screen.Zoom;
+        transform.localScale = Vector3.one / screen.Zoom;
         transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(flight * 26f) * 5f);
     }
 
@@ -57,7 +59,7 @@ public class SkyBalloon : MonoBehaviour
     public bool TryTap(Vector2 world)
     {
         if (!flying) return false;
-        var d = world - (Vector2)transform.position;
+        var d = (world - (Vector2)transform.position) * Game.I.Screen.Zoom;
         if (Mathf.Abs(d.x) > 1.3f || Mathf.Abs(d.y) > 1.7f) return false;
 
         var game = Game.I;

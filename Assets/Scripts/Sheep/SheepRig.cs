@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-public enum SheepMotion { Idle, Walk, Run, Jump, Shake, Eat }
+public enum SheepMotion { Idle, Walk, Run, Jump, Shake, Eat, Held }
 
 /// 파츠로 조립한 양(Assets/Resources/Sheep.prefab)을 조종하는 리모컨.
 /// 동작 자체는 Assets/Sheep/Animations 의 애니메이션 클립에 들어 있습니다.

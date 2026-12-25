@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""양 리그 생성기: Pivots.csv + 아래 동작 정의 → 프리팹, 애니메이션 클립 6개, 컨트롤러.
+"""양 리그 생성기: Pivots.csv + 아래 동작 정의 → 프리팹, 애니메이션 클립 7개, 컨트롤러.
 
     python3 ArtSource/Sheep/build_sheep_rig.py
 
@@ -249,7 +249,29 @@ def eat():
     c.set('Grass', 'sx', pop); c.set('Grass', 'sy', pop)
     return c
 
-CLIPS = [idle(), walk(), run(), jump(), shake(), eat()]
+def held():
+    """등 털을 잡혀 들어 올려진 동안: 털은 위로 쭉, 다리는 제각각 버둥버둥, 몸은 좌우로 바동바동"""
+    c = Clip('Held', 1.2, True)
+    c.wave('Root', 'y', 9, 2, 0.1, 315)     # 315px = 게임에서 0.7칸 높이
+    c.wave('Root', 'sx', 0.02, 4, 0.0, 0.96); c.wave('Root', 'sy', 0.025, 4, 0.5, 1.05)
+    c.wave('Body', 'rot', 6, 2, 0.0); c.wave('Body', 'x', 9, 2, 0.12)
+    c.wave('Body', 'sway', 0.5, 2, 0.6)
+    # 앞다리와 뒷다리, 가까운 쪽과 먼 쪽의 박자를 다르게 해서 허우적대는 느낌
+    for leg, cycles, ph, base in (('Leg_Front_Near', 4, 0.0, 12), ('Leg_Hind_Near', 4, 0.45, -12), ('Leg_Front_Far', 5, 0.3, 16), ('Leg_Hind_Far', 5, 0.8, -8)):
+        c.wave(leg, 'rot', 38, cycles, ph, base)
+        c.wave(leg, 'y', 14, cycles, ph + 0.25, -58 + (FAR_HIND_DROP if leg == 'Leg_Hind_Far' else 0))
+    c.wave('Face', 'rot', 8, 2, 0.2, 3); c.wave('Face', 'y', 7, 4, 0.3, -6); c.wave('Face', 'x', 6, 2, 0.35)
+    c.wave('Ear_Near', 'rot', 20, 4, 0.2, -14); c.wave('Ear_Far', 'rot', 18, 4, 0.7, 12)
+    c.wave('Tail', 'rot', 28, 6, 0.0)
+    # 눈: 동그랗게 떴다가 질끈
+    c.set('Eye', 'sy', [(0, 1.18), (0.42, 1.18), (0.50, 0.3), (0.72, 0.3), (0.80, 1.18)])
+    c.set('Eye', 'sx', [(0, 1.08), (0.42, 1.08), (0.50, 1.12), (0.72, 1.12), (0.80, 1.08)])
+    c.wave('Mouth', 'sy', 0.2, 4, 0.0, 1.15)
+    c.wave('Body', 'pull', 0.1, 4, 0.0, 1.0); c.wave('Forelock', 'pull', 0.08, 4, 0.1, 0.4)
+    c.wave('Body', 'ripple', 0.4, 2, 0.2, 1.8)
+    return c
+
+CLIPS = [idle(), walk(), run(), jump(), shake(), eat(), held()]
 
 # ------------------------------------------------------------------ .anim 쓰기
 HEAD = '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'
@@ -293,7 +315,7 @@ def clip_yaml(c):
             out.append(s + CURVE_TAIL + f'    path: {path}\n')
             for axis, q, o in zip('xyz', curves, off): ed.append(scalar(q, scale, o, f'{attribute}.{axis}', path, 4, '{fileID: 0}'))
             add_bind(path, attr_id, custom=custom)
-        for prop in ('ripple', 'puff', 'sway'):
+        for prop in ('ripple', 'puff', 'sway', 'pull'):
             if prop in props:
                 script = '{fileID: 11500000, guid: %s, type: 3}' % WOOL_GUID
                 s = scalar(props[prop], 1, 0, prop, path, 114, script)

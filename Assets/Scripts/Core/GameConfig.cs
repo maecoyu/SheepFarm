@@ -29,6 +29,9 @@ public class GameConfig : ScriptableObject
     [Tooltip("먹은 직후 몸이 부푸는 배율")]
     public float eatPuffScale = 1.2f;
 
+    [Tooltip("양을 몇 초 누르고 있어야 집어 올려지는지")]
+    [Range(0.15f, 1f)] public float sheepHoldSeconds = 0.35f;
+
     [Header("솜사탕 털 → 동전")]
     [Tooltip("양이 한 번 털 때 튀어나오는 솜사탕(동전) 개수")]
     public int puffsPerShake = 6;
@@ -51,6 +54,14 @@ public class GameConfig : ScriptableObject
     public int questRewardExp = 10;
     [Tooltip("'골드 모으기' 퀘스트를 깼을 때 주는 설탕 결정")]
     public int questRewardCrystal = 1;
+
+    [Header("화면 확대/축소 (1 = 기본 크기)")]
+    [Tooltip("가장 멀리 볼 때의 배율")]
+    [Range(0.5f, 1f)] public float zoomMin = 0.7f;
+    [Tooltip("가장 가까이 볼 때의 배율. 2보다 크면 그림이 흐려질 수 있습니다")]
+    [Range(1f, 3f)] public float zoomMax = 2f;
+    [Tooltip("마우스 휠 한 칸에 몇 배씩 커지는지")]
+    [Range(1.02f, 1.5f)] public float zoomWheelStep = 1.15f;
 
     [Header("별사탕 열기구")]
     [Tooltip("열기구가 다시 나타나기까지 최소 시간(초)")]
