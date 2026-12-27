@@ -22,10 +22,15 @@ public class AttributeData
     public Color color;
     [Tooltip("이 속성의 양이 떨어뜨리는 부산물의 id")]
     public string toppingId;
+    [Tooltip("이 속성의 양이 좋아하는 날씨와 시무룩해지는 날씨")]
+    public Weather favoriteWeather, dislikedWeather;
 
     public AttributeData() { }
-    public AttributeData(SheepAttribute attribute, string name, Color color, string toppingId)
-    { this.attribute = attribute; this.name = name; this.color = color; this.toppingId = toppingId; }
+    public AttributeData(SheepAttribute attribute, string name, Color color, string toppingId, Weather favorite, Weather disliked)
+    {
+        this.attribute = attribute; this.name = name; this.color = color; this.toppingId = toppingId;
+        favoriteWeather = favorite; dislikedWeather = disliked;
+    }
 }
 
 /// 등급 하나
@@ -79,6 +84,9 @@ public class SheepData
     public Color wool;
     [Tooltip("고유 능력의 id")]
     public string uniqueSkill;
+    [Tooltip("켜면 속성의 날씨 대신 아래의 날씨를 씀")]
+    public bool ownWeather;
+    public Weather favoriteWeather, dislikedWeather;
 
     public SheepData() { }
     public SheepData(string id, string name, SheepAttribute attribute, Rarity rarity, Color wool, string uniqueSkill)

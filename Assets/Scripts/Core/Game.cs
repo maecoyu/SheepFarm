@@ -20,6 +20,8 @@ public class Game : MonoBehaviour
     public InventoryPage InventoryPage { get; private set; }
     public TreePage TreePage { get; private set; }
     public DessertPage DessertPage { get; private set; }
+    public OrderPage OrderPage { get; private set; }
+    public PhotoMode Photo { get; private set; }
     readonly List<Page> pages = new List<Page>();
     public bool PageOpen => pages.Exists(p => p.IsOpen);
     public SeedTray Seeds { get; private set; }
@@ -72,10 +74,14 @@ public class Game : MonoBehaviour
         InventoryPage = AddPage<InventoryPage>();
         TreePage = AddPage<TreePage>();
         DessertPage = AddPage<DessertPage>();
+        OrderPage = AddPage<OrderPage>();
+        Photo = gameObject.AddComponent<PhotoMode>();
+        Photo.Init();
         gameObject.AddComponent<PointerController>();
         Hud.SelectTab(Hud.HomeTab);
 
         State.LeveledUp += OnLeveledUp;
+        State.Sky.WeatherChanged += OnWeatherChanged;
     }
 
     T AddPage<T>() where T : Page
@@ -111,6 +117,23 @@ public class Game : MonoBehaviour
             : $"{item.name} 별 {book.Stars(item.id)}개! 이제 {book.Price(item):N0} 골드 (크리스탈 +{State.Crystal - crystals})");
     }
 
+    void OnWeatherChanged()
+    {
+        if (PageOpen) return; // 보고 있던 창의 제목을 가리지 않도록
+        Hud.Toast(WeatherNews());
+    }
+
+    /// "비가 내려요! 티 양이 좋아해요."
+    public string WeatherNews()
+    {
+        var weather = State.Sky.Weather;
+        var fans = new List<string>();
+        foreach (var attribute in Config.attributes)
+            if (attribute.favoriteWeather == weather) fans.Add(attribute.name);
+        string news = Config.WeatherOf(weather).news;
+        return fans.Count == 0 ? news : $"{news} {string.Join("·", fans)} 양이 좋아해요.";
+    }
+
     void OnLeveledUp(int level)
     {
         string message = $"레벨 {level} 달성!";
@@ -123,7 +146,7 @@ public class Game : MonoBehaviour
 
     /// 이 화면 좌표가 UI 위인지 (UI를 누를 때 뒤의 밭이 같이 반응하지 않도록)
     public bool UiBlocks(Vector2 pixel)
-        => PageOpen || Hud.Blocks(pixel) || Seeds.Over(pixel) || Info.Over(pixel) || LandInfo.Over(pixel) || Build.Over(pixel);
+        => Photo.IsOpen ? Photo.Over(pixel) : PageOpen || Hud.Blocks(pixel) || Seeds.Over(pixel) || Info.Over(pixel) || LandInfo.Over(pixel) || Build.Over(pixel);
 
     /// 가이드 퀘스트 배너를 눌렀을 때
     public void OnQuestTapped()

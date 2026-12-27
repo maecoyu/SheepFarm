@@ -4,7 +4,7 @@ using UnityEngine;
 /// 게임 밸런스 수치 모음.
 /// Unity의 Project 창에서 Assets/Resources/GameConfig 를 클릭하면 Inspector에서 숫자를 바꿀 수 있습니다.
 [CreateAssetMenu(menuName = "솜사탕 양 목장/게임 설정", fileName = "GameConfig")]
-public class GameConfig : ScriptableObject
+public partial class GameConfig : ScriptableObject
 {
     [Header("작물 목록 (씨앗 선택창에 이 순서대로 나옵니다)")]
     public CropData[] crops =
@@ -69,11 +69,11 @@ public class GameConfig : ScriptableObject
     [Header("디저트 공방 (건설 화면의 구조물 탭에 나옵니다)")]
     public BuildingData[] workshops =
     {
-        new BuildingData("밀크 공방", "shop_milk_workshop", BuildCategory.Structure, 300, 3, "milk_workshop", "milk_pudding"),
-        new BuildingData("초코 베이커리", "shop_choco_bakery", BuildCategory.Structure, 500, 3, "choco_bakery", "choco_cookie"),
-        new BuildingData("과일 사탕 가판대", "shop_fruit_stand", BuildCategory.Structure, 800, 3, "fruit_stand", "berry_tanghulu") { treeStage = 2 },
-        new BuildingData("말차 찻집", "shop_tea_house", BuildCategory.Structure, 1200, 3, "tea_house", "matcha_latte") { treeStage = 3 },
-        new BuildingData("소다 빙수 가게", "shop_ice_parlor", BuildCategory.Structure, 1500, 3, "ice_parlor", "soda_bingsu") { treeStage = 4 },
+        new BuildingData("밀크 공방", "shop_milk_workshop", BuildCategory.Structure, 300, 3, "milk_workshop", "milk_pudding") { light = 1.3f, lightHeight = 0.6f },
+        new BuildingData("초코 베이커리", "shop_choco_bakery", BuildCategory.Structure, 500, 3, "choco_bakery", "choco_cookie") { light = 1.3f, lightHeight = 0.6f },
+        new BuildingData("과일 사탕 가판대", "shop_fruit_stand", BuildCategory.Structure, 800, 3, "fruit_stand", "berry_tanghulu") { treeStage = 2, light = 1.3f, lightHeight = 0.6f },
+        new BuildingData("말차 찻집", "shop_tea_house", BuildCategory.Structure, 1200, 3, "tea_house", "matcha_latte") { treeStage = 3, light = 1.3f, lightHeight = 0.6f },
+        new BuildingData("소다 빙수 가게", "shop_ice_parlor", BuildCategory.Structure, 1500, 3, "ice_parlor", "soda_bingsu") { treeStage = 4, light = 1.3f, lightHeight = 0.6f },
     };
     [Tooltip("공방 하나에 한꺼번에 걸어 둘 수 있는 개수")]
     [Range(1, 6)] public int queueSlots = 4;
@@ -110,8 +110,9 @@ public class GameConfig : ScriptableObject
     {
         new BuildingData("솜사탕 나무", "tree", BuildCategory.Structure, 80, 0),
         new BuildingData("막대사탕", "lollipop", BuildCategory.Structure, 60, 0),
-        new BuildingData("간식 가판대", "stall", BuildCategory.Structure, 300, 0),
-        new BuildingData("헛간", "barn", BuildCategory.Structure, 500, 0),
+        new BuildingData("별사탕 가로등", "decor_lamp", BuildCategory.Structure, 150, 0) { light = 1.9f, lightHeight = 1.35f },
+        new BuildingData("간식 가판대", "stall", BuildCategory.Structure, 300, 0) { light = 1.1f, lightHeight = 0.7f },
+        new BuildingData("헛간", "barn", BuildCategory.Structure, 500, 0) { light = 1.2f, lightHeight = 0.6f },
     };
 
     [Header("디저트 장식 (도감의 별을 모으면 지을 수 있음)")]
@@ -144,11 +145,11 @@ public class GameConfig : ScriptableObject
     [Header("양의 속성·등급·고유 능력")]
     public AttributeData[] attributes =
     {
-        new AttributeData(SheepAttribute.Milk, "밀크", new Color(0.75f, 0.88f, 1f), "sugar_cube"),
-        new AttributeData(SheepAttribute.Choco, "초코", new Color(0.87f, 0.7f, 0.57f), "choco_chip"),
-        new AttributeData(SheepAttribute.Fruit, "과일", new Color(1f, 0.72f, 0.77f), "fruit_piece"),
-        new AttributeData(SheepAttribute.Tea, "티", new Color(0.72f, 0.88f, 0.6f), "tea_leaf"),
-        new AttributeData(SheepAttribute.Ice, "아이스", new Color(0.66f, 0.92f, 0.95f), "popping_candy"),
+        new AttributeData(SheepAttribute.Milk, "밀크", new Color(0.75f, 0.88f, 1f), "sugar_cube", Weather.Sunny, Weather.Rain),
+        new AttributeData(SheepAttribute.Choco, "초코", new Color(0.87f, 0.7f, 0.57f), "choco_chip", Weather.Cloudy, Weather.Wind),
+        new AttributeData(SheepAttribute.Fruit, "과일", new Color(1f, 0.72f, 0.77f), "fruit_piece", Weather.Wind, Weather.Snow),
+        new AttributeData(SheepAttribute.Tea, "티", new Color(0.72f, 0.88f, 0.6f), "tea_leaf", Weather.Rain, Weather.Sunny),
+        new AttributeData(SheepAttribute.Ice, "아이스", new Color(0.66f, 0.92f, 0.95f), "popping_candy", Weather.Snow, Weather.Sunny),
     };
     public RarityData[] rarities =
     {
@@ -245,7 +246,7 @@ public class GameConfig : ScriptableObject
 }
 
 /// 건설 화면의 탭
-public enum BuildCategory { Farm, Structure }
+public enum BuildCategory { Farm, Structure, Play }
 
 [Serializable]
 public class BuildingData
@@ -254,7 +255,7 @@ public class BuildingData
     public string name;
     [Tooltip("Assets/Resources/Art 폴더의 그림 파일 이름")]
     public string sprite;
-    [Tooltip("건설 화면의 어느 탭에 나오는지 (Farm = 농사, Structure = 구조물)")]
+    [Tooltip("건설 화면의 어느 탭에 나오는지 (Farm = 농사, Structure = 구조물, Play = 놀이 기구)")]
     public BuildCategory category;
     [Tooltip("하나를 짓는 데 드는 골드")]
     public int price;
@@ -268,6 +269,13 @@ public class BuildingData
     [Tooltip("디저트 도감에서 이 디저트의 별이 dessertStars개가 되면 지을 수 있음. 비워 두면 조건 없음")]
     public string dessertId;
     public int dessertStars;
+    [Tooltip("가로세로 몇 칸을 차지하는지. 0이나 1이면 한 칸")]
+    public int size = 1;
+    [Tooltip("밤에 켜지는 불빛의 크기와 높이 (월드 단위). 0이면 불빛 없음")]
+    public float light, lightHeight;
+    [Tooltip("놀이 기구일 때만: 움직이는 방식, 노는 시간(초), 기분이 좋게 유지되는 시간(초)")]
+    public PlayKind play;
+    public float playSeconds, happySeconds;
 
     public bool IsWorkshop => recipes != null && recipes.Length > 0;
 

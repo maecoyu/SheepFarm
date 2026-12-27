@@ -22,6 +22,11 @@ public class Hud : MonoBehaviour
     GameState state;
 
     RectTransform topBar, tabBar, quest;
+    // 목장 양옆의 작은 버튼. 왼쪽: 시간대·날씨 / 오른쪽: 주문판·포토 모드
+    const float SideWidth = 96f, SideHeight = 104f, TestHeight = 46f;
+    RectTransform timeButton, weatherButton, testButton, orderButton, photoButton;
+    GameObject orderBadge;
+    Text orderCount;
     Image questPanel;
     Text levelText, goldText, crystalText, questText, questSub, toastText;
     UiBar expBar, questBar;
@@ -58,9 +63,10 @@ public class Hud : MonoBehaviour
         BuildTopBar();
         BuildQuest();
         BuildTabs();
+        BuildSides();
         BuildToast();
         BuildGain();
-        foreach (var part in new[] { topBar, quest, tabBar }) groups.Add(part.gameObject.AddComponent<CanvasGroup>());
+        foreach (var part in new[] { topBar, quest, tabBar, timeButton, weatherButton, testButton, orderButton, photoButton }) groups.Add(part.gameObject.AddComponent<CanvasGroup>());
 
         screen.Changed += Layout;
         Layout();
@@ -85,7 +91,7 @@ public class Hud : MonoBehaviour
         // 가운데: 골드 + 설탕 결정
         goldText = Currency("Gold", "coin", -190f, 235f, out var goldIcon);
         GoldIcon = goldIcon;
-        crystalText = Currency("Crystal", "crystal", 85f, 155f, out var crystalIcon);
+        crystalText = Currency("Crystal", "crystal", 85f, 195f, out var crystalIcon);
         CrystalIcon = crystalIcon;
 
         // 오른쪽: 화면 전환 + 인벤토리 + 메뉴
@@ -103,7 +109,8 @@ public class Hud : MonoBehaviour
         Ui.Place(img.rectTransform, mid, mid, new Vector2(x + 12f, 0f), new Vector2(78f, 78f));
         iconRect = img.rectTransform;
         var text = Ui.Text(name + " Text", topBar, 42, TextAnchor.MiddleRight, Art.Outline);
-        Ui.Place(text.rectTransform, mid, new Vector2(1f, 0.5f), new Vector2(x + width - 18f, 0f), new Vector2(width - 60f, 60f));
+        Ui.Place(text.rectTransform, mid, new Vector2(1f, 0.5f), new Vector2(x + width - 18f, 0f), new Vector2(width - 74f, 60f));
+        Ui.Fit(text, 22);
         foreach (var rt in new[] { pill.rectTransform, iconRect, text.rectTransform })
         {
             currency.Add(rt);
@@ -159,6 +166,43 @@ public class Hud : MonoBehaviour
         }
     }
 
+    void BuildSides()
+    {
+        timeButton = SideButton("시간대", "time_day", () => state.Sky.NextTime());
+        weatherButton = SideButton("날씨", "weather_sunny", () => Toast($"{Game.I.WeatherNews()} {CropData.TimeText(state.Sky.SecondsLeft)} 뒤에 바뀌어요."));
+        var test = Ui.TextButton("테스트", screen.Frame, new Color(0.9f, 0.86f, 1f), 24, () => state.Sky.NextWeather(), out _);
+        test.name = "날씨 테스트";
+        testButton = test.rectTransform;
+        testButton.gameObject.SetActive(Game.I.Config.weatherTestButton);
+        orderButton = SideButton("주문판", "icon_order", () => Game.I.OrderPage.Open());
+        photoButton = SideButton("포토", "icon_camera", () => Game.I.Photo.Open());
+
+        // 바로 납품할 수 있는 주문의 수
+        var badge = Ui.Image("Badge", orderButton, "ui_fill", new Color(1f, 0.45f, 0.5f));
+        Ui.Place(badge.rectTransform, new Vector2(0f, 1f), Ui.Center, new Vector2(10f, -10f), new Vector2(44f, 44f));
+        orderCount = Ui.Text("Text", badge.transform, 30, TextAnchor.MiddleCenter, Color.white);
+        Ui.Place(orderCount.rectTransform, Ui.Center, Ui.Center, Vector2.zero, new Vector2(40f, 40f));
+        orderBadge = badge.gameObject;
+    }
+
+    RectTransform SideButton(string label, string icon, System.Action onClick)
+    {
+        var panel = Ui.Image("Side " + label, screen.Frame, "ui_panel", new Color(1f, 0.97f, 0.9f, 0.95f));
+        Ui.Clickable(panel, onClick);
+        var picture = Ui.Image("Icon", panel.transform, icon, Color.white);
+        Ui.Place(picture.rectTransform, Ui.Center, Ui.Center, new Vector2(0f, 13f), new Vector2(62f, 62f));
+        var text = Ui.Text("Label", panel.transform, 24, TextAnchor.MiddleCenter, Art.Outline);
+        text.text = label;
+        Ui.Place(text.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 7f), new Vector2(SideWidth, 28f));
+        return panel.rectTransform;
+    }
+
+    static void ShowSide(RectTransform button, string icon, string label)
+    {
+        button.Find("Icon").GetComponent<Image>().sprite = Art.Get(icon);
+        SetText(button.Find("Label").GetComponent<Text>(), label);
+    }
+
     void BuildToast()
     {
         toastPanel = Ui.Image("Toast", screen.Frame, "ui_fill", Art.Outline);
@@ -209,6 +253,16 @@ public class Hud : MonoBehaviour
         Ui.Place(questBar.Root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(140f, -26f), new Vector2(barWidth, 30f));
         Ui.Place(questSub.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-32f, -24f), new Vector2(180f, 44f));
 
+        // 양옆 버튼. 오른쪽은 인벤토리 알림(각설탕 +2)이 뜨는 자리를 비워 둠
+        Vector2 leftTop = new Vector2(0f, 1f), rightTop = Vector2.one, side = new Vector2(SideWidth, SideHeight);
+        float y = -TopBarHeight - Gap * 2f;
+        Ui.Place(timeButton, leftTop, leftTop, new Vector2(Gap, y), side);
+        Ui.Place(weatherButton, leftTop, leftTop, new Vector2(Gap, y - SideHeight - 8f), side);
+        Ui.Place(testButton, leftTop, leftTop, new Vector2(Gap, y - SideHeight * 2f - 14f), new Vector2(SideWidth, TestHeight));
+        y -= 72f;
+        Ui.Place(orderButton, rightTop, rightTop, new Vector2(-Gap, y), side);
+        Ui.Place(photoButton, rightTop, rightTop, new Vector2(-Gap, y - SideHeight - 8f), side);
+
         Ui.Place(toastPanel.rectTransform, top, top, new Vector2(0f, -TopBarHeight - 40f), new Vector2(860f, 84f));
     }
 
@@ -217,7 +271,8 @@ public class Hud : MonoBehaviour
     /// 이 화면 좌표가 상단 바·배너·탭 위인지
     public bool Blocks(Vector2 pixel)
         => !screen.InFrame(pixel) || Ui.Contains(topBar, pixel) || Ui.Contains(quest, pixel)
-           || Ui.Contains(tabBar, pixel);
+           || Ui.Contains(tabBar, pixel) || Ui.Contains(timeButton, pixel) || Ui.Contains(weatherButton, pixel)
+           || Ui.Contains(testButton, pixel) || Ui.Contains(orderButton, pixel) || Ui.Contains(photoButton, pixel);
 
     /// 지금 있는 화면의 탭을 분홍색으로
     public void SelectTab(int index)
@@ -226,11 +281,13 @@ public class Hud : MonoBehaviour
             tabs[i].GetComponent<Image>().color = i == index ? new Color(1f, 0.8f, 0.86f) : new Color(1f, 1f, 1f, 0f);
     }
 
-    /// 배치 화면에서는 퀘스트와 탭을 숨기고 그 자리에 설치 띠를 보여 줌
+    /// 배치 화면에서는 퀘스트와 탭, 양옆 버튼을 숨기고 그 자리에 설치 띠를 보여 줌
     public void ShowBottom(bool show)
     {
         quest.gameObject.SetActive(show);
         tabBar.gameObject.SetActive(show);
+        foreach (var button in new[] { timeButton, weatherButton, orderButton, photoButton }) button.gameObject.SetActive(show);
+        testButton.gameObject.SetActive(show && Game.I.Config.weatherTestButton);
     }
 
     void OnTab(int index)
@@ -302,6 +359,13 @@ public class Hud : MonoBehaviour
         }
 
         UpdateQuest();
+        var time = Game.I.Config.DayTimeOf(state.Sky.Time);
+        ShowSide(timeButton, time.icon, time.name);
+        var weather = Game.I.Config.WeatherOf(state.Sky.Weather);
+        ShowSide(weatherButton, weather.icon, weather.name);
+        int ready = state.Orders.ReadyCount;
+        orderBadge.SetActive(ready > 0);
+        SetText(orderCount, ready.ToString());
 
         if (toastTime > 0f)
         {

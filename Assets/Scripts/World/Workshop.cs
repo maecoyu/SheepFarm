@@ -33,6 +33,8 @@ public class Workshop : Structure
         bubbleIcon.transform.localScale = Vector3.one * 0.55f;
         bar = new WorldBar("Work Bar", transform, 1.8f, 0.26f, new Color(1f, 0.75f, 0.35f));
         bar.Root.transform.localPosition = new Vector3(0f, -0.2f, 0f);
+        Farm.MarkOnly(badge);
+        Farm.MarkOnly(bubble.gameObject);
         base.Init(data, cell);
     }
 

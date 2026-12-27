@@ -14,6 +14,16 @@ public class SheepRecord
     public string assignedBuildingId;
     /// 목장에 나오지 않고 쉬는 중
     public bool resting;
+    /// 놀이 기구에서 얻은 좋은 기분이 끝나는 때 (SkyState.Clock 기준)
+    public float moodBoostUntil;
+    public Weather favoriteWeather => Data.ownWeather ? Data.favoriteWeather : config.AttributeOf(attribute).favoriteWeather;
+    public Weather dislikedWeather => Data.ownWeather ? Data.dislikedWeather : config.AttributeOf(attribute).dislikedWeather;
+    /// 놀고 와서 좋은 기분이 남은 시간(초)
+    public float BoostLeft => Mathf.Max(0f, moodBoostUntil - sky.Clock);
+    /// 지금 기분. 진짜 날씨와 놀이 기구로만 정해짐
+    public Mood mood => BoostLeft > 0f || sky.Weather == favoriteWeather ? Mood.Happy : sky.Weather == dislikedWeather ? Mood.Gloomy : Mood.Normal;
+    /// 털을 만드는 데 필요한 먹이의 배율
+    public float FoodScale => config.MoodOf(mood).food;
     public bool Grazing => owned && assignedBuildingId == null && !resting;
 
     public string id => Data.id;
@@ -22,7 +32,15 @@ public class SheepRecord
     public Rarity rarity => Data.rarity;
     public string uniqueSkill => Data.uniqueSkill;
 
-    public SheepRecord(SheepData data) { Data = data; }
+    readonly GameConfig config;
+    readonly SkyState sky;
+
+    public SheepRecord(SheepData data, GameConfig config, SkyState sky)
+    {
+        Data = data;
+        this.config = config;
+        this.sky = sky;
+    }
 }
 
 /// 양 수집·뽑기·강화·배치 규칙. 화면은 전혀 모릅니다.
@@ -43,11 +61,11 @@ public class SheepBook
     readonly GameConfig config;
     readonly TreeBook tree;
 
-    public SheepBook(GameConfig config, TreeBook tree)
+    public SheepBook(GameConfig config, TreeBook tree, SkyState sky)
     {
         this.tree = tree;
         this.config = config;
-        foreach (var data in config.sheep) Records.Add(new SheepRecord(data));
+        foreach (var data in config.sheep) Records.Add(new SheepRecord(data, config, sky));
         foreach (var start in config.startSheep)
         {
             var record = Find(start.id);
@@ -129,6 +147,14 @@ public class SheepBook
     public float ExtraDropChance(int level) => config.extraDropPerLevel * (level - 1);
     /// 털 골드 보너스 (0.1 = +10%)
     public float WoolBonus(int level) => config.woolBonusPerLevel * (level - 1);
+
+    /// "기분 좋음! 먹이 요구량 -30%"
+    public string MoodText(SheepRecord sheep)
+    {
+        var info = config.MoodOf(sheep.mood);
+        int less = Mathf.RoundToInt((1f - info.food) * 100f);
+        return less == 0 ? $"{info.effect} 먹이 요구량 그대로" : $"{info.effect} 먹이 요구량 {(less > 0 ? "-" : "+")}{Mathf.Abs(less)}%";
+    }
 
     /// 이번에 떨어질 부산물 개수
     public int RollDrops(SheepRecord sheep)

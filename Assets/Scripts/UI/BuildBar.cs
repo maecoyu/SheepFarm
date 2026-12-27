@@ -73,7 +73,7 @@ public class BuildBar : MonoBehaviour
         }
         picture.sprite = Art.Get(product.sprite);
         titleText.text = $"{product.name}   {Mathf.Max(0, farm.NextPrice(product)):N0} 골드";
-        helpText.text = "놓을 칸을 누르거나 끌어서 옮긴 뒤 설치하세요";
+        helpText.text = product.play != PlayKind.None ? $"양이 놀고 나면 {CropData.TimeText(product.happySeconds)} 동안 기분이 좋아져요" : "놓을 칸을 누르거나 끌어서 옮긴 뒤 설치하세요";
         install.color = farm.CanInstall ? new Color(0.65f, 0.9f, 0.52f) : new Color(0.82f, 0.79f, 0.75f);
     }
 }

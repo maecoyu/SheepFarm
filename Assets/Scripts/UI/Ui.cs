@@ -31,6 +31,16 @@ public static class Ui
         return img;
     }
 
+    /// 글자가 칸보다 길면 최소 크기까지 줄여서 맞춤
+    public static void Fit(Text text, int minSize)
+    {
+        text.resizeTextMaxSize = text.fontSize;
+        text.resizeTextMinSize = minSize;
+        text.resizeTextForBestFit = true;
+        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+        text.verticalOverflow = VerticalWrapMode.Truncate;
+    }
+
     public static Text Text(string name, Transform parent, int size, TextAnchor align, Color color)
     {
         var text = Rect(name, parent).gameObject.AddComponent<Text>();

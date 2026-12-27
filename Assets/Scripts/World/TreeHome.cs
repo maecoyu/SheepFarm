@@ -28,6 +28,7 @@ public class TreeHome : Structure
         icon.transform.localScale = Vector3.one * 1.1f;
         bar = new WorldBar("Grow Bar", transform, 2.2f, 0.28f, new Color(1f, 0.62f, 0.72f));
         bar.Root.transform.localPosition = new Vector3(0f, -0.55f, 0f);
+        Farm.MarkOnly(bubble.gameObject);
         base.Init(data, cell);
         ShowStage();
         Book.Grown += OnGrown;

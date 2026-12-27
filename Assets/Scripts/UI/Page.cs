@@ -187,7 +187,8 @@ public abstract class Page : MonoBehaviour
         var img = Ui.Image(name + " Icon", root, icon, Color.white);
         Ui.Place(img.rectTransform, TopRight, Ui.Center, new Vector2(x + 12f, y), new Vector2(78f, 78f));
         var text = Ui.Text(name + " Text", root, 42, TextAnchor.MiddleRight, Art.Outline);
-        Ui.Place(text.rectTransform, TopRight, new Vector2(1f, 0.5f), new Vector2(x + width - 20f, y), new Vector2(width - 70f, 60f));
+        Ui.Place(text.rectTransform, TopRight, new Vector2(1f, 0.5f), new Vector2(x + width - 20f, y), new Vector2(width - 76f, 60f));
+        Ui.Fit(text, 22);
         return text;
     }
 

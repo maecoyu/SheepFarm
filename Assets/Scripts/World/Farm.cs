@@ -17,6 +17,8 @@ public class Farm : MonoBehaviour
     public readonly List<Sheep> Flock = new List<Sheep>();
     readonly Dictionary<SheepRecord, Sheep> sheepOf = new Dictionary<SheepRecord, Sheep>();
     public SkyBalloon Balloon { get; private set; }
+    /// 시간대와 날씨의 모습
+    public SkyView Sky { get; private set; }
     /// 목장의 중심인 구름솜 나무. 옮길 수는 있지만 하나뿐이고 없앨 수 없음
     public TreeHome Tree { get; private set; }
     public readonly List<Structure> Structures = new List<Structure>();
@@ -28,6 +30,8 @@ public class Farm : MonoBehaviour
     const float PanMargin = 2.5f; // 기본 배율에서 카메라를 옮길 수 있는 거리
     Vector2 pan;
     bool recentering;
+    Vector2 recenterTo;     // 부드럽게 옮겨 갈 자리
+    float recenterZoom;
     float zoomTarget = 1f;  // 휠로 정한 배율. 화면이 부드럽게 따라감
     Vector2 zoomAnchor;     // 확대/축소하는 동안 제자리에 있어야 하는 화면 위치
 
@@ -38,6 +42,9 @@ public class Farm : MonoBehaviour
         Catalog.AddRange(Game.I.Config.workshops);
         Catalog.AddRange(Game.I.Config.structures);
         Catalog.AddRange(Game.I.Config.ornaments);
+        Catalog.AddRange(Game.I.Config.playgrounds);
+        Sky = NewChild("Sky View", transform).AddComponent<SkyView>();
+        Sky.Init();
         BuildLand();
         for (int x = -1; x <= 1; x++)
         for (int y = -1; y <= 1; y++) blocked.Add(PastureCell + new Vector2Int(x, y));
@@ -49,7 +56,7 @@ public class Farm : MonoBehaviour
         AddStructure("tree", new Vector2Int(2, -2));
         AddStructure("lollipop", new Vector2Int(2, 2));
         Tree = NewChild("Home Tree", transform).AddComponent<TreeHome>();
-        Tree.Init(new BuildingData("구름솜 나무", "tree_1", BuildCategory.Structure, 0, 1), Vector2Int.zero);
+        Tree.Init(new BuildingData("구름솜 나무", "tree_1", BuildCategory.Structure, 0, 1) { light = 2.4f, lightHeight = 2f }, Vector2Int.zero);
         Structures.Add(Tree);
         BuildGrid();
 
@@ -74,15 +81,17 @@ public class Farm : MonoBehaviour
     {
         Land.Tick(Time.deltaTime);
         Game.I.State.Tree.Tick(Time.deltaTime);
+        Game.I.State.Sky.Tick(Time.deltaTime);
+        Game.I.State.Orders.Tick(Time.deltaTime);
         if (recentering)
         {
             float k = 1f - Mathf.Exp(-10f * Time.deltaTime);
-            pan = Vector2.Lerp(pan, Vector2.zero, k);
-            screen.SetZoom(Mathf.Lerp(screen.Zoom, HomeZoom, k));
-            if (pan.sqrMagnitude < 0.0001f && Mathf.Abs(screen.Zoom - HomeZoom) < 0.001f)
+            pan = Vector2.Lerp(pan, recenterTo, k);
+            screen.SetZoom(Mathf.Lerp(screen.Zoom, recenterZoom, k));
+            if ((pan - recenterTo).sqrMagnitude < 0.0001f && Mathf.Abs(screen.Zoom - recenterZoom) < 0.001f)
             {
-                pan = Vector2.zero;
-                screen.SetZoom(HomeZoom);
+                pan = recenterTo;
+                screen.SetZoom(recenterZoom);
                 StopRecentering();
             }
         }
@@ -212,7 +221,8 @@ public class Farm : MonoBehaviour
     public BuildingData Product { get; private set; }
     /// 이번 배치 화면에서 하나라도 설치했는지
     public bool PlacedAny { get; private set; }
-    public bool CanInstall => Product != null && CanBuild(ghostCell);
+    public bool CanInstall => Product != null && CanBuild(ghostCell, null, ProductSize);
+    int ProductSize => Product != null ? Structure.SizeOf(Product) : 1;
 
     readonly Dictionary<Vector2Int, SpriteRenderer> gridTiles = new Dictionary<Vector2Int, SpriteRenderer>();
     SpriteRenderer cursor, ghost; // 놓일 칸 표시 (초록/빨강), 놓을 상품 미리보기
@@ -256,8 +266,10 @@ public class Farm : MonoBehaviour
         if (product != null)
         {
             ghost.sprite = Art.Get(product.sprite);
-            ghost.transform.localScale = Vector3.one * (product == FieldProduct ? 1f : Structure.Scale);
-            ghostCell = FreeCellNear(screen.Cam.transform.position) ?? Vector2Int.zero;
+            ghost.transform.localScale = Vector3.one * (product == FieldProduct ? 1f : Structure.ScaleOf(product));
+            var free = FreeCellNear(screen.Cam.transform.position);
+            ghostCell = free ?? Vector2Int.zero;
+            if (free == null) Game.I.Hud.Toast("빈자리가 모자라요. 놓인 것을 끌어 옮기거나 땅을 넓혀 주세요!");
         }
         SetBuilding(true);
     }
@@ -299,7 +311,7 @@ public class Farm : MonoBehaviour
         foreach (var cell in gridTiles.Keys)
         {
             float distance = TileGrid.Distance(world, TileGrid.Center(cell));
-            if (distance >= bestDistance || !CanBuild(cell)) continue;
+            if (distance >= bestDistance || !CanBuild(cell, null, ProductSize)) continue;
             best = cell;
             bestDistance = distance;
         }
@@ -318,10 +330,10 @@ public class Farm : MonoBehaviour
     {
         cursor.enabled = ghost.enabled = Product != null;
         if (Product == null) return;
-        bool ok = CanBuild(ghostCell);
-        ShowCursor(ghostCell, ok);
+        bool ok = CanInstall;
+        ShowCursor(ghostCell, ok, ProductSize);
         ghost.color = ok ? new Color(1f, 1f, 1f, 0.8f) : new Color(1f, 0.45f, 0.45f, 0.6f);
-        ghost.transform.localPosition = TileGrid.Center(ghostCell) + (Product == FieldProduct ? Vector2.zero : Structure.Offset);
+        ghost.transform.localPosition = Product == FieldProduct ? TileGrid.Center(ghostCell) : Structure.FootOf(Product, ghostCell);
     }
 
     public Vector2 GhostCenter => TileGrid.Center(ghostCell);
@@ -329,7 +341,7 @@ public class Farm : MonoBehaviour
     public bool OnGhost(Vector2 world)
     {
         if (Product == null) return false;
-        return Product == FieldProduct ? TileGrid.Distance(world, GhostCenter) <= 1f : Structure.Hit(world, ghostCell, ghost.sprite);
+        return Product == FieldProduct ? TileGrid.Distance(world, GhostCenter) <= 1f : Structure.Hit(world, Product, ghostCell, ghost.sprite);
     }
 
     public void MoveGhost(Vector2 world)
@@ -345,7 +357,7 @@ public class Farm : MonoBehaviour
         if (Product == null) return;
         var game = Game.I;
         int price = NextPrice(Product);
-        if (!CanBuild(ghostCell)) { game.Hud.Toast("여기에는 놓을 수 없어요!"); return; }
+        if (!CanInstall) { game.Hud.Toast("여기에는 놓을 수 없어요!"); return; }
         if (price < 0 || !game.State.TrySpend(price)) { game.Hud.Toast(NoGold); return; }
 
         Create(Product, ghostCell).Placed();
@@ -383,6 +395,7 @@ public class Farm : MonoBehaviour
             workshop.Attach(Game.I.State.AddWorkshop(data));
             structure = workshop;
         }
+        else if (data.play != PlayKind.None) structure = child.AddComponent<Playground>();
         else structure = child.AddComponent<Structure>();
         structure.Init(data, cell);
         Structures.Add(structure);
@@ -412,9 +425,9 @@ public class Farm : MonoBehaviour
     }
 
     /// 이 칸에 놓을 수 있는지. moving: 지금 옮기는 중인 것 (자기 자리는 빈 칸으로 침)
-    public bool CanBuild(Vector2Int cell, Placeable moving = null)
+    public bool CanBuild(Vector2Int cell, Placeable moving = null, int size = 1)
     {
-        int size = moving != null ? moving.Size : 1;
+        if (moving != null) size = moving.Size;
         for (int x = 0; x < size; x++)
         for (int y = 0; y < size; y++)
             if (!IsEmpty(cell + new Vector2Int(x, y), moving)) return false;
@@ -462,6 +475,45 @@ public class Farm : MonoBehaviour
             if (structure is Workshop workshop && (bubble ? workshop.BubbleHit(world) : workshop.Contains(world)) && (best == null || workshop.Foot.y < best.Foot.y)) best = workshop;
         return best;
     }
+
+    /// 손가락 아래의 놀이 기구
+    public Playground PlaygroundAt(Vector2 world)
+    {
+        Playground best = null;
+        foreach (var structure in Structures)
+            if (structure is Playground toy && toy.Contains(world) && (best == null || toy.Foot.y < best.Foot.y)) best = toy;
+        return best;
+    }
+
+    /// 비어 있는 놀이 기구 중 기분이 가장 오래 좋아지는 것. 없으면 null
+    public Playground FreePlayground()
+    {
+        Playground best = null;
+        foreach (var structure in Structures)
+            if (structure is Playground toy && toy.Rider == null && (best == null || toy.Data.happySeconds > best.Data.happySeconds)) best = toy;
+        return best;
+    }
+    public bool HasPlayground => Structures.Exists(s => s is Playground);
+
+    /// 놀이 기구를 누르면 시무룩한 양부터, 같으면 가까운 양을 태움
+    public void TapPlayground(Playground toy)
+    {
+        var hud = Game.I.Hud;
+        if (toy.Rider != null) { hud.Toast($"{Korean.With(toy.Rider.Record.name, "이", "가")} 신나게 놀고 있어요!"); return; }
+        Sheep best = null;
+        foreach (var sheep in Flock)
+        {
+            if (sheep.Record.mood == Mood.Happy || !sheep.CanPlay) continue;
+            if (best == null || sheep.Record.mood > best.Record.mood
+                || sheep.Record.mood == best.Record.mood && (toy.Foot - (Vector2)sheep.transform.position).sqrMagnitude < (toy.Foot - (Vector2)best.transform.position).sqrMagnitude) best = sheep;
+        }
+        if (best == null) { hud.Toast("지금은 모두 기분이 좋아요!"); return; }
+        best.GoPlay(toy, true);
+        hud.Toast($"{Korean.With(best.Record.name, "이", "가")} {toy.Data.name}에 놀러 갔어요!");
+    }
+
+    /// 이 양의 모습. 아직 만나지 못했으면 null
+    public Sheep SheepOf(SheepRecord record) => sheepOf.TryGetValue(record, out var sheep) ? sheep : null;
 
     // ---------------------------------------------------------------- 양
 
@@ -557,7 +609,7 @@ public class Farm : MonoBehaviour
     {
         Sheep best = Flock[0];
         foreach (var sheep in Flock)
-            if (sheep.ExpectedFullness < best.ExpectedFullness) best = sheep;
+            if (sheep.ExpectedFullness / sheep.Need < best.ExpectedFullness / best.Need) best = sheep;
         return best;
     }
 
@@ -646,7 +698,24 @@ public class Farm : MonoBehaviour
     }
 
     /// 카메라를 목장 전체가 보이는 원래 위치와 배율로 되돌림
-    public void Recenter() => recentering = true;
+    public void Recenter()
+    {
+        recentering = true;
+        recenterTo = Vector2.zero;
+        recenterZoom = HomeZoom;
+    }
+
+    /// 배율은 그대로 두고 이 자리가 화면 가운데에 오도록 부드럽게 옮김
+    public void LookAt(Vector2 world)
+    {
+        recentering = true;
+        recenterZoom = screen.Zoom;
+        var before = pan;
+        pan = world;
+        ClampPan();
+        recenterTo = pan;
+        pan = before;
+    }
 
     void StopRecentering()
     {
@@ -656,6 +725,13 @@ public class Farm : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- 도우미
+
+    /// 말풍선·막대처럼 포토 모드에서 찍히지 않아야 하는 것들의 레이어 (유니티의 "UI" 레이어)
+    public const int MarkerLayer = 5;
+    public static void MarkOnly(GameObject target)
+    {
+        foreach (var child in target.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = MarkerLayer;
+    }
 
     /// 아래쪽(앞)에 있는 것이 위에 그려지도록
     public static int OrderFor(float y) => -Mathf.RoundToInt(y * 100f);
@@ -695,6 +771,7 @@ public class WorldBar
         back.color = Art.Outline;
         fill = Farm.NewSprite("Fill", Root.transform, "white", 0);
         fill.color = color;
+        Farm.MarkOnly(Root);
     }
 
     public void Set(float ratio, int order)

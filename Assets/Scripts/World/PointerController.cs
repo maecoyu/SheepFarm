@@ -9,7 +9,8 @@ using UnityEngine.InputSystem.Controls;
 /// - 양을 길게 누르기: 집어 올림. 그대로 끌고 가서 손을 떼면 내려놓음
 /// - 두 손가락을 벌리거나 오므리기 / 마우스 휠: 확대/축소 (두 손가락을 같이 움직이면 카메라 이동)
 /// - 배치 화면: 칸을 누르거나 끌어서 놓을 자리 고르기, 이미 놓인 것을 끌어 옮기기
-/// - 짧게 터치: 공방 → 생산 창, 구름솜 나무 → 성장 창, 빈 밭 → 씨앗 선택, 자라는 밭 → 정보창, 잠긴 땅 → 확장 창
+/// - 포토 모드: 화면을 옮기고 확대/축소만 함. 짧게 터치하면 숨긴 바가 다시 나타남
+/// - 짧게 터치: 공방 → 생산 창, 놀이 기구 → 양 태우기, 구름솜 나무 → 성장 창, 빈 밭 → 씨앗 선택, 자라는 밭 → 정보창, 잠긴 땅 → 확장 창
 [DefaultExecutionOrder(-50)] // 입력을 가장 먼저 처리해 같은 프레임에 화면에 반영
 public class PointerController : MonoBehaviour
 {
@@ -140,6 +141,7 @@ public class PointerController : MonoBehaviour
 
         game.Info.Close();
         game.LandInfo.Close();
+        if (game.Photo.IsOpen) { drag = Drag.Pan; return; }
         var world = game.Screen.ScreenToWorld(pixel);
         if (game.Farm.Balloon.TryTap(world)) return;
 
@@ -231,6 +233,7 @@ public class PointerController : MonoBehaviour
             if (acted) { game.Seeds.FinishPlanting(); return; }
         }
         if (moved || acted || ended == Drag.Seed) return;
+        if (game.Photo.IsOpen) { game.Photo.ShowBar(true); return; }
         Tap(game.Screen.ScreenToWorld(startPixel));
     }
 
@@ -257,6 +260,8 @@ public class PointerController : MonoBehaviour
         {
             var workshop = game.Farm.WorkshopAt(world, true) ?? game.Farm.WorkshopAt(world); // 완성 말풍선 먼저
             if (workshop != null) { workshop.Tap(); return; }
+            var toy = field == null ? game.Farm.PlaygroundAt(world) : null;
+            if (toy != null) { game.Farm.TapPlayground(toy); return; }
             if (field == null && game.Farm.TapLand(world)) return;
             if (field == null && game.Farm.Tree.Contains(world)) { game.Farm.Tree.Tap(); return; }
         }

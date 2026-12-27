@@ -15,8 +15,12 @@ public class GameState
     public LandBook Land { get; }
     public TreeBook Tree { get; }
     public DessertBook Desserts { get; }
+    public SkyState Sky { get; }
+    public OrderBook Orders { get; }
     /// 양 뽑기권. 뽑을 때 골드보다 먼저 씀
     public int DrawTickets { get; private set; }
+    /// 양 뽑기권 조각. 모두 모으면 뽑기권이 됨
+    public int TicketPieces { get; private set; }
     /// 지어진 공방들의 생산 대기열
     public readonly List<Production> Workshops = new List<Production>();
 
@@ -32,7 +36,9 @@ public class GameState
         Items = new Inventory(config);
         Tree = new TreeBook(config);
         Desserts = new DessertBook(config);
-        Sheep = new SheepBook(config, Tree);
+        Sky = new SkyState(config);
+        Sheep = new SheepBook(config, Tree, Sky);
+        Orders = new OrderBook(config, this);
         Land = new LandBook(config, Tree);
         Tree.Grown += () => DrawTickets += Tree.Now.tickets;
     }
@@ -81,6 +87,14 @@ public class GameState
     }
 
     public void AddCrystal(int amount) => Crystal += amount;
+
+    public void AddPieces(int amount)
+    {
+        TicketPieces += amount;
+        int need = Math.Max(1, config.piecesPerTicket);
+        DrawTickets += TicketPieces / need;
+        TicketPieces %= need;
+    }
 
     public void AddExp(int amount)
     {

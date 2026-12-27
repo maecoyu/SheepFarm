@@ -41,6 +41,7 @@ public class Field : Placeable
         markerIcon = Farm.NewSprite("Icon", marker.transform, "sprout", 0);
         // 새싹 그림은 기준점이 아래쪽이라 높이를 맞춰 줌
         markerIcon.transform.localPosition = new Vector3(0f, 0.36f, 0f);
+        Farm.MarkOnly(marker.gameObject);
         MoveTo(cell);
     }
 

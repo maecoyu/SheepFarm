@@ -5,7 +5,7 @@ using UnityEngine;
 /// 여기서는 "언제 어떤 동작을 할지"만 정합니다. 동작의 모양은 애니메이션 클립(Assets/Sheep/Animations)에 있습니다.
 public class Sheep : MonoBehaviour
 {
-    const float Full = 100f;
+    const float Full = 100f;          // 기분이 보통일 때 털을 만드는 데 필요한 먹이
     const float EatDuration = 0.55f;
     const float EatClip = 2f;         // 먹기 클립의 길이
     const float ShakeSpeed = 1.25f;   // 털기 동작의 재생 속도
@@ -15,11 +15,13 @@ public class Sheep : MonoBehaviour
 
     public float Fullness { get; private set; }
     public float ExpectedFullness => Fullness + incoming;
+    /// 지금 기분에서 털을 만드는 데 필요한 먹이
+    public float Need => Full * Record.FoodScale;
     public Vector2 MouthPosition => (Vector2)transform.position + new Vector2(1.0f * facing, 1.05f);
 
     Farm farm;
     SheepRig rig;
-    SpriteRenderer shadow, bubble, bubbleIcon;
+    SpriteRenderer shadow, bubble, bubbleIcon, cloud;
     WorldBar bar;
 
     Vector2 spot, goal;       // 목초지 안쪽 좌표
@@ -32,6 +34,8 @@ public class Sheep : MonoBehaviour
     float eatMotion = -1f;    // 0 이상이면 먹기 동작 중
     float shakeTime = -1f;    // 0 이상이면 몸 터는 중
     bool released;
+    float shakeCost;          // 이번에 털면서 쓰는 먹이
+    Mood lastMood;
     float shownFullness;
 
     // ---- 집어 올리기
@@ -50,6 +54,14 @@ public class Sheep : MonoBehaviour
     float landTime = 99f;            // 땅에 닿은 뒤 지난 시간
     bool Airborne => Held || dropLength > 0f;
 
+    // ---- 놀이 기구
+    Playground toy;                  // 타고 있거나 타러 가는 중인 기구
+    float playTime = -1f;            // 0 이상이면 노는 중
+    float nextNote;
+    Vector2? comeBack;               // 다 놀고 돌아갈 자리. 없으면 기구 옆에 내림
+    public bool Playing => toy != null;
+    public bool CanPlay => !Held && !Playing;
+
     public SheepRecord Record { get; private set; }
 
     public void Init(Farm farm, SheepRecord record, Vector2 startSpot)
@@ -64,6 +76,7 @@ public class Sheep : MonoBehaviour
         rig = Instantiate(Resources.Load<GameObject>("Sheep"), transform).GetComponent<SheepRig>();
         rig.SetWoolColor(record.Data.wool);
         rig.WoolPopped += ReleaseWool;
+        lastMood = record.mood;
 
         bar = new WorldBar("Hunger Bar", transform, 1.5f, 0.26f, Color.white);
         bar.Root.transform.localPosition = new Vector3(0f, 2.55f, 0f);
@@ -72,12 +85,25 @@ public class Sheep : MonoBehaviour
         bubbleIcon = Farm.NewSprite("Icon", bubble.transform, "crop_strawberry", 0);
         bubbleIcon.transform.localPosition = new Vector3(0f, 0.36f, 0f);
         bubbleIcon.transform.localScale = Vector3.one * 0.6f;
+        cloud = Farm.NewSprite("Gloomy Cloud", transform, "mood_gloomy", 0);
+        cloud.enabled = false;
+        Farm.MarkOnly(bubble.gameObject);
+        Farm.MarkOnly(cloud.gameObject);
     }
 
     /// 공방에서 돌아오면 애니메이터가 처음 상태로 되돌아가 있으므로 동작을 다시 맞춤
     void OnEnable()
     {
         if (rig != null) rig.Play(SheepMotion.Idle, 0f, true);
+    }
+
+    /// 놀다가 공방이나 쉼터로 가면 자리를 비움
+    void OnDisable()
+    {
+        if (toy == null) return;
+        LeaveToy();
+        dropLength = 0f;
+        spot = goal = home;
     }
 
     /// 털 하나의 골드. 레벨이 오를수록 많아짐. 5.5골드라면 5와 6이 반반씩 나와 평균이 맞음
@@ -91,7 +117,7 @@ public class Sheep : MonoBehaviour
         incoming = Mathf.Max(0f, incoming - food);
         Fullness += food;
         eatTime = 0f;
-        if (eatMotion < 0f && !Held) eatMotion = 0f;
+        if (eatMotion < 0f && !Held && !Playing) eatMotion = 0f;
         Game.I.Sfx.Play(Sfx.Clip.Munch, Random.Range(0.9f, 1.2f), 0.35f);
         if (mealFinished)
         {
@@ -108,8 +134,9 @@ public class Sheep : MonoBehaviour
 
         if (Held) UpdateHeld();
         else if (dropLength > 0f) UpdateDrop();
+        else if (playTime >= 0f) UpdatePlay();
         else if (shakeTime >= 0f) UpdateShake();
-        else if (Fullness >= Full - 0.01f && eatTime > EatDuration + 0.1f) StartShake();
+        else if (Fullness >= Need - 0.01f && eatTime > EatDuration + 0.1f) StartShake();
         else if (eatMotion >= 0f)
         {
             eatMotion += Time.deltaTime;
@@ -118,6 +145,11 @@ public class Sheep : MonoBehaviour
         }
         else if (jumpTime > 0f) jumpTime -= Time.deltaTime;
         else if (incoming <= 0f) Wander(); // 먹이를 기다리는 동안은 제자리에
+
+        var mood = Record.mood;
+        if (mood == Mood.Happy && lastMood != Mood.Happy)
+            for (int i = 0; i < 3; i++) Game.I.Fx.Heart((Vector2)transform.position + new Vector2((i - 1) * 0.7f, 2f));
+        lastMood = mood;
 
         ChooseMotion();
         Draw();
@@ -193,15 +225,21 @@ public class Sheep : MonoBehaviour
 
     public void PickUp()
     {
+        StopMotions();
+        LeaveToy();
+        Held = true;
+        heldAt = carryTo = landing = shownLanding = transform.localPosition;
+        swing = swingSpeed = 0f;
+        Game.I.Sfx.Play(Sfx.Clip.Harvest, 1.5f);
+    }
+
+    void StopMotions()
+    {
         ReleaseWool(); // 털던 중이었다면 나올 털은 잃어버리지 않도록 먼저 내보냄
         shakeTime = eatMotion = -1f;
         jumpTime = dropLength = 0f;
         running = false;
         landTime = 99f;
-        Held = true;
-        heldAt = carryTo = landing = shownLanding = transform.localPosition;
-        swing = swingSpeed = 0f;
-        Game.I.Sfx.Play(Sfx.Clip.Harvest, 1.5f);
     }
 
     /// 손가락이 잡힌 털 끝에 오도록 따라감
@@ -210,13 +248,79 @@ public class Sheep : MonoBehaviour
     public void Drop()
     {
         if (!Held) return;
+        // 놀이 기구 위에서 놓으면 태움
+        var target = farm.PlaygroundAt(heldAt) ?? farm.PlaygroundAt(heldAt + new Vector2(0f, 1f));
         Held = false;
-        landing = farm.LandingSpot(heldAt, this);
+        if (target != null)
+        {
+            if (target.Rider == null) { GoPlay(target, false); return; }
+            Game.I.Hud.Toast("다른 양이 놀고 있어요. 조금만 기다려 주세요!");
+        }
+        HopTo(farm.LandingSpot(heldAt, this));
         spot = goal = home = farm.PastureSpot(landing);
+    }
+
+    /// heldAt에서 to까지 포물선으로 뛰어감
+    void HopTo(Vector2 to)
+    {
+        landing = to;
         dropTime = 0f;
         dropLength = 0.16f + (landing - heldAt).magnitude * 0.06f; // 먼 자리로 비켜 갈수록 오래
         rig.Speed = 1f;
         rig.Play(SheepMotion.Idle, dropLength);
+    }
+
+    // ---------------------------------------------------------------- 놀이 기구
+
+    /// 놀이 기구로 폴짝 뛰어가서 놂. back이면 다 놀고 지내던 자리로 돌아감
+    public bool GoPlay(Playground target, bool back)
+    {
+        if (!CanPlay || !target.TryReserve(this)) return false;
+        StopMotions();
+        toy = target;
+        comeBack = back ? home : (Vector2?)null;
+        heldAt = shownLanding = transform.localPosition;
+        swing = 0f;
+        HopTo(toy.Seat);
+        Game.I.Sfx.Play(Sfx.Clip.Harvest, 1.4f);
+        return true;
+    }
+
+    void StartPlay()
+    {
+        playTime = nextNote = 0f;
+        toy.StartRide();
+        facing = 1f;
+        Game.I.Sfx.Play(Sfx.Clip.Poof, 1.5f, 0.3f);
+    }
+
+    void UpdatePlay()
+    {
+        playTime += Time.deltaTime;
+        if (playTime > nextNote)
+        {
+            nextNote = playTime + 1.1f;
+            Game.I.Fx.Heart((Vector2)transform.position + new Vector2(Random.Range(-0.5f, 0.5f), 2f));
+        }
+        if (playTime < toy.Data.playSeconds) return;
+
+        var from = toy;
+        Record.moodBoostUntil = Mathf.Max(Record.moodBoostUntil, Game.I.State.Sky.Clock + from.Data.happySeconds);
+        Game.I.Fx.Sparkles((Vector2)transform.position + new Vector2(0f, 1.2f), 10, 120f);
+        Game.I.Sfx.Play(Sfx.Clip.Fanfare, 1.4f, 0.3f);
+        Game.I.Hud.Toast($"{Korean.With(Record.name, "이", "가")} {from.Data.name}에서 놀고 기분이 좋아졌어요!");
+        heldAt = shownLanding = transform.localPosition;
+        swing = 0f;
+        LeaveToy();
+        HopTo(farm.LandingSpot(comeBack.HasValue ? farm.PasturePoint(comeBack.Value) : from.Foot + new Vector2(0f, -TileGrid.Height / 2f * from.Size), this));
+        spot = goal = home = farm.PastureSpot(landing);
+    }
+
+    void LeaveToy()
+    {
+        if (toy != null) toy.Leave();
+        toy = null;
+        playTime = -1f;
     }
 
     /// 지금 자리에서 p까지 곧장 걸어가는 동안 밭이나 소품을 밟지 않는지
@@ -230,7 +334,7 @@ public class Sheep : MonoBehaviour
     /// 서 있던 자리에 밭이 놓이면 가까운 빈자리로 걸어감
     public void StepAside()
     {
-        if (Airborne) return;
+        if (Airborne || Playing) return;
         goal = home = farm.PastureSpot(farm.LandingSpot(transform.position, this));
         waitTime = 0f;
     }
@@ -254,11 +358,13 @@ public class Sheep : MonoBehaviour
     void UpdateDrop()
     {
         dropTime += Time.deltaTime;
+        if (toy != null) landing = toy.Seat; // 기구가 흔들리거나 옮겨져도 앉을 자리로
         swing = Mathf.Lerp(swing, 0f, dropTime / dropLength);
         shownLanding = landing;
         if (dropTime < dropLength) return;
         dropLength = 0f;
         swing = 0f;
+        if (toy != null) { StartPlay(); return; }
         landTime = 0f;
         waitTime = Random.Range(0.8f, 1.6f);
         Game.I.Sfx.Play(Sfx.Clip.Poof, 1.4f, 0.3f);
@@ -270,6 +376,7 @@ public class Sheep : MonoBehaviour
     {
         shakeTime = 0f;
         released = false;
+        shakeCost = Need;
         eatMotion = -1f;
         jumpTime = 0f;
     }
@@ -288,7 +395,7 @@ public class Sheep : MonoBehaviour
     {
         if (released || shakeTime < 0f) return;
         released = true;
-        Fullness = Mathf.Max(0f, Fullness - Full);
+        Fullness = Mathf.Max(0f, Fullness - shakeCost);
         var config = Game.I.Config;
         Game.I.Sfx.Play(Sfx.Clip.Poof);
         var from = (Vector2)transform.position + new Vector2(0f, 1.2f);
@@ -311,8 +418,13 @@ public class Sheep : MonoBehaviour
             transform.localPosition = Vector2.Lerp(heldAt, landing, t);
             hop = (landing - heldAt).magnitude * 0.25f * 4f * t * (1f - t); // 멀리 비켜 갈 때는 폴짝
         }
+        else if (playTime >= 0f)
+        {
+            transform.localPosition = toy.Seat;
+            swing = toy.SeatAngle;
+        }
         else transform.localPosition = farm.PasturePoint(spot);
-        int order = Airborne ? CarryOrder : Farm.OrderFor(transform.position.y);
+        int order = Airborne ? CarryOrder : playTime >= 0f ? toy.SeatOrder : Farm.OrderFor(transform.position.y);
         rig.SortingOrder = order;
 
         // 먹은 직후: 1.2배로 빵빵 → 출렁이며 복귀 (배가 부푸는 느낌이라 클립과 별개로 겹쳐서 적용)
@@ -332,26 +444,27 @@ public class Sheep : MonoBehaviour
             scale = Vector2.Scale(scale, new Vector2(1f + squash, 1f - squash));
         }
         rig.transform.localScale = new Vector3(scale.x * facing, scale.y, 1f);
-        // 발밑이 아니라 잡힌 털 끝을 중심으로 회전
+        // 들려 있을 때는 발밑이 아니라 잡힌 털 끝을 중심으로 회전
         var turn = Quaternion.Euler(0f, 0f, swing);
-        var grab = new Vector3(0f, GrabHeight, 0f);
+        var grab = new Vector3(0f, playTime >= 0f ? 0f : GrabHeight, 0f);
         rig.transform.localRotation = turn;
         rig.transform.localPosition = grab - turn * grab + new Vector3(0f, hop, 0f);
 
         // 높이 뛸수록 그림자는 작고 옅게
+        shadow.enabled = playTime < 0f;
         float air = Mathf.Clamp01(rig.Lift / 1.2f);
         shadow.transform.localScale = new Vector3(1.05f * scale.x * (1f - air * 0.4f), 0.75f * (1f - air * 0.4f), 1f);
         var ground = Airborne ? shownLanding - (Vector2)transform.localPosition : Vector2.zero;
         shadow.transform.localPosition = new Vector3(ground.x, ground.y + 0.08f, 0f);
 
-        shownFullness = Mathf.MoveTowards(shownFullness, Mathf.Min(Full, Fullness), 260f * Time.deltaTime);
-        float ratio = shownFullness / Full;
+        shownFullness = Mathf.MoveTowards(shownFullness, Mathf.Min(Need, Fullness), 260f * Time.deltaTime);
+        float ratio = shownFullness / Need;
         bar.Color = Color.Lerp(new Color(1f, 0.65f, 0.4f), new Color(0.62f, 0.9f, 0.5f), ratio);
         bar.Set(ratio, order + 1500);
-        bar.Root.SetActive(!Airborne);
+        bar.Root.SetActive(!Airborne && !Playing);
 
         // 배고프면 말풍선
-        bool hungry = ExpectedFullness < 50f && shakeTime < 0f && eatTime > 1.2f && !Airborne;
+        bool hungry = ExpectedFullness < Need * 0.5f && shakeTime < 0f && eatTime > 1.2f && !Airborne && !Playing;
         bubble.gameObject.SetActive(hungry);
         if (hungry)
         {
@@ -359,5 +472,10 @@ public class Sheep : MonoBehaviour
             bubble.sortingOrder = order + 1510;
             bubbleIcon.sortingOrder = order + 1511;
         }
+
+        // 싫어하는 날씨면 머리 옆에 작은 먹구름
+        cloud.enabled = Record.mood == Mood.Gloomy && !Airborne && !Playing;
+        cloud.transform.localPosition = new Vector3(1.05f + Mathf.Sin(Time.time * 1.3f) * 0.06f, 2.95f + Mathf.Sin(Time.time * 2.1f) * 0.05f, 0f);
+        cloud.sortingOrder = order + 1512;
     }
 }

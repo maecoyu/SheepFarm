@@ -14,7 +14,7 @@ public class BuildShop : Page
     }
 
     const float CardHeight = 600f, Space = 24f;
-    static readonly string[] TabNames = { "ALL", "농사", "구조물" };
+    static readonly string[] TabNames = { "ALL", "농사", "구조물", "놀이" };
 
     readonly List<Card> cards = new List<Card>();
     int tab;
@@ -28,11 +28,11 @@ public class BuildShop : Page
         {
             int index = i;
             int count = Game.I.Farm.Catalog.FindAll(d => InTab(d, index)).Count;
-            float tabWidth = Portrait ? 200f : 250f;
-            Button($"{TabNames[i]}  {count}", root, i == tab ? Active : Idle, 40, 32f + i * (tabWidth + 14f), HeaderHeight + 30f, tabWidth, 88f, () => Select(index));
+            float tabWidth = Portrait ? 170f : 250f;
+            Button($"{TabNames[i]}  {count}", root, i == tab ? Active : Idle, Portrait ? 34 : 40, 32f + i * (tabWidth + 12f), HeaderHeight + 30f, tabWidth, 88f, () => Select(index));
         }
         var move = Ui.TextButton("배치 옮기기", root, new Color(0.78f, 0.9f, 1f), 38, () => { Close(); Game.I.Farm.StartBuild(null); }, out _);
-        Ui.Place(move.rectTransform, TopRight, TopRight, new Vector2(-32f, -HeaderHeight - 30f), new Vector2(280f, 88f));
+        Ui.Place(move.rectTransform, TopRight, TopRight, new Vector2(-32f, -HeaderHeight - 30f), new Vector2(Portrait ? 270f : 280f, 88f));
 
         // 가로형은 옆으로 넘기는 한 줄, 세로형은 아래로 넘기는 세 줄
         var list = ScrollList("List", !Portrait);
@@ -82,6 +82,13 @@ public class BuildShop : Page
         return card;
     }
 
+    /// 놀이 기구 탭을 펼친 채로 열기
+    public void OpenPlay()
+    {
+        tab = 3;
+        Open();
+    }
+
     void Select(int index)
     {
         tab = index;
@@ -115,7 +122,7 @@ public class BuildShop : Page
             int count = game.Farm.CountOf(card.Data), max = game.Farm.MaxOf(card.Data);
             card.Count.text = max == Farm.Unlimited ? $"{count}개" : $"{count}/{max}";
             card.Picture.color = locked != null ? new Color(0.45f, 0.4f, 0.4f, 0.45f) : Color.white;
-            card.Price.text = locked ?? (price < 0 ? "모두 지음" : $"짓기 {price:N0}");
+            card.Price.text = locked ?? (price < 0 ? "모두 지음" : $"짓기\u00A0{price:N0}");
             // 가격은 동전 오른쪽의 남은 자리에
             float width = card.Button.rectTransform.sizeDelta.x;
             card.Price.rectTransform.anchoredPosition = new Vector2(price < 0 ? 0f : 33f, 0f);
