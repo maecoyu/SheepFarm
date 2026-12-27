@@ -5,15 +5,15 @@ using UnityEngine.UI;
 /// 왼쪽: 세로 탭 / 오른쪽: 다이아·골드 상품 목록
 public class ShopPanel : Page
 {
-    const float SideWidth = 330f, CardWidth = 274f, CardHeight = 330f, Space = 24f;
-    const int CardsPerRow = 5;
+    const float CardWidth = 274f, CardHeight = 330f, Space = 24f;
+    const int CardCount = 5;
+    static float SideWidth => Portrait ? 230f : 330f;
     static readonly string[] TabNames = { "재화 상점", "패키지", "양", "꾸미기" };
 
-    readonly Image[] tabs = new Image[4];
+    int tab;
     ScrollRect list;
-    Text emptyText;
 
-    public void Init()
+    protected override void Build()
     {
         BuildFrame("상점", "icon_shop", new Color(1f, 0.76f, 0.83f));
 
@@ -24,23 +24,24 @@ public class ShopPanel : Page
         for (int i = 0; i < TabNames.Length; i++)
         {
             int index = i;
-            tabs[i] = Ui.TextButton(TabNames[i], side.transform, Idle, 42, () => Select(index), out _);
-            Ui.Place(tabs[i].rectTransform, TopLeft, TopLeft, new Vector2(18f, -22f - i * 128f), new Vector2(SideWidth - 36f, 114f));
+            Button(TabNames[i], side.transform, i == tab ? Active : Idle, 42, 18f, 22f + i * 128f, SideWidth - 36f, 114f, () => { tab = index; Draw(); });
         }
 
+        if (tab != 0)
+        {
+            var empty = Ui.Text("Empty", root, 46, TextAnchor.MiddleCenter, new Color(0.6f, 0.47f, 0.38f));
+            empty.text = "아직 준비 중이에요!";
+            Ui.Place(empty.rectTransform, Ui.Center, Ui.Center, new Vector2(SideWidth / 2f, -HeaderHeight / 2f), new Vector2(800f, 60f));
+            return;
+        }
         list = ScrollList("List", false);
         Stretch(list.viewport, SideWidth, 0f, 0f, HeaderHeight + 6f);
         float y = BuildSection("다이아", "crystal", new Color(0.88f, 0.84f, 1f), 28f);
         y = BuildSection("골드", "coin", new Color(1f, 0.93f, 0.7f), y);
         SetLength(list, y);
-
-        emptyText = Ui.Text("Empty", root, 46, TextAnchor.MiddleCenter, new Color(0.6f, 0.47f, 0.38f));
-        emptyText.text = "아직 준비 중이에요!";
-        Ui.Place(emptyText.rectTransform, Ui.Center, Ui.Center, new Vector2(SideWidth / 2f, -HeaderHeight / 2f), new Vector2(800f, 60f));
-        Select(0);
     }
 
-    /// 제목 한 줄 + 상품 한 줄. 다음 묶음이 시작할 높이를 돌려줌
+    /// 제목 한 줄 + 상품들. 다음 묶음이 시작할 높이를 돌려줌
     float BuildSection(string label, string icon, Color color, float y)
     {
         var parent = list.content;
@@ -51,11 +52,12 @@ public class ShopPanel : Page
         Ui.Place(title.rectTransform, TopLeft, new Vector2(0f, 0.5f), new Vector2(108f, -y - 30f), new Vector2(400f, 54f));
         y += 78f;
 
-        for (int i = 0; i < CardsPerRow; i++)
+        int columns = Mathf.Max(1, Mathf.FloorToInt((Size.x - SideWidth - 72f + Space) / (CardWidth + Space)));
+        for (int i = 0; i < CardCount; i++)
         {
             string name = $"{label} 상품 {i + 1}";
             var card = Ui.Image(name, parent, "ui_panel", color);
-            Ui.Place(card.rectTransform, TopLeft, TopLeft, new Vector2(36f + i * (CardWidth + Space), -y), new Vector2(CardWidth, CardHeight));
+            Ui.Place(card.rectTransform, TopLeft, TopLeft, new Vector2(36f + i % columns * (CardWidth + Space), -y - i / columns * (CardHeight + Space)), new Vector2(CardWidth, CardHeight));
             Ui.Clickable(card, () => Game.I.Hud.ComingSoon(name));
             var text = Ui.Text("Name", card.transform, 34, TextAnchor.MiddleCenter, Art.Outline);
             text.text = name;
@@ -69,13 +71,6 @@ public class ShopPanel : Page
             priceText.text = "준비 중";
             Ui.Place(priceText.rectTransform, Ui.Center, Ui.Center, Vector2.zero, new Vector2(200f, 44f));
         }
-        return y + CardHeight + 34f;
-    }
-
-    void Select(int tab)
-    {
-        for (int i = 0; i < tabs.Length; i++) tabs[i].color = i == tab ? Active : Idle;
-        list.gameObject.SetActive(tab == 0);
-        emptyText.gameObject.SetActive(tab != 0);
+        return y + Mathf.Ceil(CardCount / (float)columns) * (CardHeight + Space) + 10f;
     }
 }

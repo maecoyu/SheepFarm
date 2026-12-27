@@ -36,8 +36,10 @@ public class SeedTray : MonoBehaviour
         var panel = Ui.Image("Seed Tray", game.Screen.Frame, "ui_panel", Art.Cream);
         panel.raycastTarget = true;
         root = panel.rectTransform;
-        Ui.Place(root, Vector2.zero, Vector2.zero, new Vector2(Hud.Gap, Hud.BottomHeight + Hud.Gap * 2f),
+        void Layout() => Ui.Place(root, Vector2.zero, Vector2.zero, new Vector2(Hud.Gap, Hud.BottomHeight + Hud.Gap * 2f),
             new Vector2(Width, Header + rows * (CardHeight + 8f) + 18f));
+        Layout();
+        game.Screen.Changed += Layout;
 
         var topLeft = new Vector2(0f, 1f);
         title = Ui.Text("Title", root, 40, TextAnchor.MiddleLeft, Art.Outline);

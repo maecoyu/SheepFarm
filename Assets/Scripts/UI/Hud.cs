@@ -1,17 +1,22 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
-/// 상단 재화 바, 가이드 퀘스트 배너, 하단 5탭, 토스트 메시지
+/// 상단 재화 바, 가이드 퀘스트 배너, 하단 5탭, 토스트 메시지, 가로/세로 전환
 public class Hud : MonoBehaviour
 {
     // UI가 차지하는 높이와 간격 (UI 단위)
-    public const float TopBarHeight = 130f, Gap = 14f, BottomHeight = 140f;
+    public const float TopBarHeight = 130f, Gap = 14f;
+    const float RowHeight = 140f;
+    /// 아래쪽 UI의 높이. 세로형은 퀘스트와 탭이 두 줄
+    public static float BottomHeight => Game.I.Screen.Portrait ? RowHeight * 2f + Gap : RowHeight;
 
     public RectTransform GoldIcon { get; private set; }
     public RectTransform CrystalIcon { get; private set; }
     public RectTransform QuestIcon { get; private set; }
+    public RectTransform BagIcon { get; private set; }
 
     ScreenLayout screen;
     GameState state;
@@ -20,11 +25,14 @@ public class Hud : MonoBehaviour
     Image questPanel;
     Text levelText, goldText, crystalText, questText, questSub, toastText;
     UiBar expBar, questBar;
-    Image toastPanel;
+    Image toastPanel, gainPanel, gainIcon;
+    Text gainText;
+    readonly List<RectTransform> currency = new List<RectTransform>(); // 골드와 다이아. 세로형에서는 왼쪽으로 조금 옮김
+    readonly List<float> currencyX = new List<float>();
     readonly RectTransform[] tabs = new RectTransform[5];
     public const int HomeTab = 2;
 
-    float shownGold, goldPop, crystalPop, toastTime;
+    float shownGold, goldPop, crystalPop, bagPop, toastTime, gainTime;
 
     static readonly Color QuestIdle = new Color(1f, 0.97f, 0.9f);
     static readonly Color QuestDone = new Color(0.62f, 0.9f, 0.5f);
@@ -49,6 +57,7 @@ public class Hud : MonoBehaviour
         BuildQuest();
         BuildTabs();
         BuildToast();
+        BuildGain();
 
         screen.Changed += Layout;
         Layout();
@@ -76,9 +85,10 @@ public class Hud : MonoBehaviour
         crystalText = Currency("Crystal", "crystal", 85f, 155f, out var crystalIcon);
         CrystalIcon = crystalIcon;
 
-        // 오른쪽: 창고 + 메뉴
-        TopButton("창고", "icon_storage", -152f);
-        TopButton("메뉴", "icon_menu", -58f);
+        // 오른쪽: 화면 전환 + 인벤토리 + 메뉴
+        TopButton("화면 전환", "icon_rotate", -246f, () => screen.SetPortrait(!screen.Portrait));
+        BagIcon = TopButton("인벤토리", "icon_storage", -152f, () => Game.I.InventoryPage.Open());
+        TopButton("메뉴", "icon_menu", -58f, () => ComingSoon("메뉴"));
     }
 
     Text Currency(string name, string icon, float x, float width, out RectTransform iconRect)
@@ -91,14 +101,20 @@ public class Hud : MonoBehaviour
         iconRect = img.rectTransform;
         var text = Ui.Text(name + " Text", topBar, 42, TextAnchor.MiddleRight, Art.Outline);
         Ui.Place(text.rectTransform, mid, new Vector2(1f, 0.5f), new Vector2(x + width - 18f, 0f), new Vector2(width - 60f, 60f));
+        foreach (var rt in new[] { pill.rectTransform, iconRect, text.rectTransform })
+        {
+            currency.Add(rt);
+            currencyX.Add(rt.anchoredPosition.x);
+        }
         return text;
     }
 
-    void TopButton(string label, string icon, float x)
+    RectTransform TopButton(string label, string icon, float x, System.Action onClick)
     {
         var img = Ui.Image(label, topBar, icon, Color.white);
         Ui.Place(img.rectTransform, new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(84f, 84f));
-        Ui.Clickable(img, () => ComingSoon(label));
+        Ui.Clickable(img, onClick);
+        return img.rectTransform;
     }
 
     void BuildQuest()
@@ -122,8 +138,8 @@ public class Hud : MonoBehaviour
     {
         var panel = Ui.Image("Tab Bar", screen.Frame, "ui_panel", Art.Cream);
         tabBar = panel.rectTransform;
-        string[] names = { "상점", "도감", "목장", "강화/연구", "건설/배치" };
-        string[] icons = { "icon_shop", "icon_book", "icon_home", "icon_upgrade", "icon_build" };
+        string[] names = { "상점", "양 관리", "목장", "강화/연구", "건설/배치" };
+        string[] icons = { "icon_shop", "sheep_icon", "icon_home", "icon_upgrade", "icon_build" };
         for (int i = 0; i < 5; i++)
         {
             int index = i;
@@ -132,6 +148,7 @@ public class Hud : MonoBehaviour
             Ui.Clickable(tab, () => OnTab(index));
             tabs[i] = tab.rectTransform;
             var icon = Ui.Image("Icon", tab.transform, icons[i], Color.white);
+            icon.preserveAspect = true;
             Ui.Place(icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 17f), new Vector2(72f, 72f));
             var text = Ui.Text("Label", tab.transform, 30, TextAnchor.MiddleCenter, Art.Outline);
             text.text = label;
@@ -147,6 +164,20 @@ public class Hud : MonoBehaviour
         toastPanel.gameObject.SetActive(false);
     }
 
+    /// 인벤토리 버튼 아래에 잠깐 뜨는 "각설탕 +2"
+    void BuildGain()
+    {
+        gainPanel = Ui.Image("Gain", topBar, "ui_fill", Art.Outline);
+        var right = new Vector2(1f, 0f);
+        Ui.Place(gainPanel.rectTransform, right, Vector2.one, new Vector2(-14f, -10f), new Vector2(330f, 64f));
+        gainIcon = Ui.Image("Icon", gainPanel.transform, "item_sugar_cube", Color.white);
+        gainIcon.preserveAspect = true;
+        Ui.Place(gainIcon.rectTransform, new Vector2(0f, 0.5f), Ui.Center, new Vector2(42f, 0f), new Vector2(50f, 50f));
+        gainText = Ui.Text("Text", gainPanel.transform, 32, TextAnchor.MiddleCenter, Color.white);
+        Ui.Place(gainText.rectTransform, Ui.Center, Ui.Center, new Vector2(26f, 0f), new Vector2(240f, 40f));
+        gainPanel.gameObject.SetActive(false);
+    }
+
     // ---------------------------------------------------------------- 배치 (화면 크기가 바뀔 때마다 호출)
 
     void Layout()
@@ -156,14 +187,20 @@ public class Hud : MonoBehaviour
 
         Ui.Place(topBar, top, top, new Vector2(0f, -Gap), new Vector2(width, TopBarHeight));
 
-        // 퀘스트(왼쪽) + 탭(오른쪽)을 한 줄에 놓아 목장 시야 확보
-        float questWidth = width * 0.42f;
-        Ui.Place(quest, Vector2.zero, Vector2.zero, new Vector2(Gap, Gap), new Vector2(questWidth, BottomHeight));
-        Ui.Place(tabBar, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-Gap, Gap), new Vector2(width - questWidth - Gap, BottomHeight));
+        // 세로형은 좁으므로 경험치 막대를 줄이고 재화를 왼쪽으로
+        bool portrait = screen.Portrait;
+        expBar.Root.sizeDelta = new Vector2(portrait ? 140f : 195f, 44f);
+        for (int i = 0; i < currency.Count; i++)
+            currency[i].anchoredPosition = new Vector2(currencyX[i] - (portrait ? 72f : 0f), 0f);
+
+        // 가로형: 퀘스트(왼쪽) + 탭(오른쪽)을 한 줄에 놓아 목장 시야 확보 / 세로형: 퀘스트가 탭 위에
+        float questWidth = portrait ? width : width * 0.42f;
+        Ui.Place(quest, Vector2.zero, Vector2.zero, new Vector2(Gap, portrait ? RowHeight + Gap * 2f : Gap), new Vector2(questWidth, RowHeight));
+        Ui.Place(tabBar, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-Gap, Gap), new Vector2(portrait ? width : width - questWidth - Gap, RowHeight));
 
         float tabWidth = (tabBar.sizeDelta.x - 24f) / 5f;
         for (int i = 0; i < 5; i++)
-            Ui.Place(tabs[i], new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f + tabWidth * i, 0f), new Vector2(tabWidth, BottomHeight - 22f));
+            Ui.Place(tabs[i], new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f + tabWidth * i, 0f), new Vector2(tabWidth, RowHeight - 22f));
 
         float barWidth = questWidth - 140f - 215f;
         Ui.Place(questBar.Root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(140f, -26f), new Vector2(barWidth, 30f));
@@ -195,11 +232,11 @@ public class Hud : MonoBehaviour
 
     void OnTab(int index)
     {
-        string[] names = { "상점", "도감", "목장", "강화/연구", "건설/배치" };
         if (index == 0) Game.I.Shop.Open();
+        else if (index == 1) Game.I.SheepPage.Open();
         else if (index == HomeTab) Game.I.Farm.Recenter();
         else if (index == 4) Game.I.BuildShop.Open();
-        else ComingSoon(names[index]);
+        else ComingSoon("강화/연구");
     }
 
     public void Toast(string message)
@@ -208,14 +245,23 @@ public class Hud : MonoBehaviour
         toastTime = 2f;
         toastPanel.gameObject.SetActive(true);
         toastPanel.rectTransform.SetAsLastSibling(); // 건설·상점 화면 위에도 보이도록
-        // 건설 화면에서는 위쪽 탭을 가리지 않도록 조금 아래에
-        toastPanel.rectTransform.anchoredPosition = new Vector2(0f, Game.I.BuildShop.IsOpen ? -250f : -TopBarHeight - 40f);
+        // 큰 창에서는 탭과 내용을 가리지 않도록 맨 위 제목 줄에
+        toastPanel.rectTransform.anchoredPosition = new Vector2(0f, Game.I.PageOpen ? -28f : -TopBarHeight - 40f);
     }
 
     public void ComingSoon(string label) => Toast($"'{label}' 기능은 준비 중이에요!");
 
     public void PopGold() => goldPop = 1f;
     public void PopCrystal() => crystalPop = 1f;
+    public void PopBag() => bagPop = 1f;
+
+    public void ShowGain(string sprite, string text)
+    {
+        gainIcon.sprite = Art.Get(sprite);
+        gainText.text = text;
+        gainTime = 1.4f;
+        gainPanel.gameObject.SetActive(true);
+    }
 
     void Update()
     {
@@ -228,6 +274,16 @@ public class Hud : MonoBehaviour
 
         goldPop = Pop(GoldIcon, goldPop);
         crystalPop = Pop(CrystalIcon, crystalPop);
+        bagPop = Pop(BagIcon, bagPop);
+        if (gainTime > 0f)
+        {
+            gainTime -= Time.deltaTime;
+            float alpha = Mathf.Clamp01(gainTime * 3f);
+            var back = Art.Outline; back.a = alpha * 0.9f;
+            gainPanel.color = back;
+            gainIcon.color = gainText.color = new Color(1f, 1f, 1f, alpha);
+            if (gainTime <= 0f) gainPanel.gameObject.SetActive(false);
+        }
 
         UpdateQuest();
 

@@ -21,7 +21,44 @@ public class GameConfig : ScriptableObject
     [Tooltip("경작지 가격. 첫 번째부터 순서대로. 줄을 추가하면 놓을 수 있는 경작지도 그만큼 늘어납니다")]
     public int[] landPrices = { 50, 100, 150, 250, 400, 600, 850, 1150, 1500 };
     [Tooltip("처음 시작할 때 가진 골드. 첫 번째 땅 가격보다 크거나 같아야 합니다")]
-    public int startGold = 100;
+    public int startGold = 3000;
+
+    [Header("디저트 공방 (건설 화면의 구조물 탭에 나옵니다)")]
+    public BuildingData[] workshops =
+    {
+        new BuildingData("밀크 공방", "shop_milk_workshop", BuildCategory.Structure, 300, 1, "milk_workshop", "milk_pudding"),
+        new BuildingData("초코 베이커리", "shop_choco_bakery", BuildCategory.Structure, 500, 1, "choco_bakery", "choco_cookie"),
+        new BuildingData("과일 사탕 가판대", "shop_fruit_stand", BuildCategory.Structure, 800, 1, "fruit_stand", "berry_tanghulu"),
+        new BuildingData("말차 찻집", "shop_tea_house", BuildCategory.Structure, 1200, 1, "tea_house", "matcha_latte"),
+        new BuildingData("소다 빙수 가게", "shop_ice_parlor", BuildCategory.Structure, 1500, 1, "ice_parlor", "soda_bingsu"),
+    };
+    [Tooltip("공방 하나에 한꺼번에 걸어 둘 수 있는 개수")]
+    [Range(1, 6)] public int queueSlots = 4;
+
+    [Header("레시피")]
+    public RecipeData[] recipes =
+    {
+        new RecipeData("milk_pudding", "sugar_cube", 3, 10f, "milk_pudding", 1, 3, 10),
+        new RecipeData("choco_cookie", "choco_chip", 3, 15f, "choco_cookie", 1, 4, 15),
+        new RecipeData("berry_tanghulu", "fruit_piece", 3, 12f, "berry_tanghulu", 1, 4, 12),
+        new RecipeData("matcha_latte", "tea_leaf", 3, 18f, "matcha_latte", 1, 5, 18),
+        new RecipeData("soda_bingsu", "popping_candy", 3, 20f, "soda_bingsu", 1, 5, 20),
+    };
+
+    [Header("부산물과 디저트")]
+    public ItemData[] items =
+    {
+        new ItemData("sugar_cube", "각설탕", false, 0, 9),
+        new ItemData("choco_chip", "초코칩", false, 0, 9),
+        new ItemData("fruit_piece", "과일 조각", false, 0, 9),
+        new ItemData("tea_leaf", "향긋한 찻잎", false, 0, 3),
+        new ItemData("popping_candy", "팝핑 캔디", false, 0, 3),
+        new ItemData("milk_pudding", "우유 푸딩", true, 60, 0),
+        new ItemData("choco_cookie", "초코 쿠키", true, 90, 0),
+        new ItemData("berry_tanghulu", "딸기 탕후루", true, 75, 0),
+        new ItemData("matcha_latte", "말차 라떼", true, 110, 0),
+        new ItemData("soda_bingsu", "소다 빙수", true, 125, 0),
+    };
 
     [Header("구조물 (건설 화면에 이 순서대로 나옵니다. 지금은 모두 장식)")]
     public BuildingData[] structures =
@@ -31,6 +68,70 @@ public class GameConfig : ScriptableObject
         new BuildingData("간식 가판대", "stall", BuildCategory.Structure, 300, 3),
         new BuildingData("헛간", "barn", BuildCategory.Structure, 500, 2),
     };
+
+    [Header("양 목록")]
+    public SheepData[] sheep =
+    {
+        new SheepData("milk", "우유 양", SheepAttribute.Milk, Rarity.Normal, Color.white, "milk_time_reduce"),
+        new SheepData("cream", "생크림 양", SheepAttribute.Milk, Rarity.Rare, new Color(1f, 0.95f, 0.78f), "milk_time_reduce"),
+        new SheepData("choco", "초코 양", SheepAttribute.Choco, Rarity.Rare, new Color(0.72f, 0.54f, 0.45f), "choco_yield_up"),
+        new SheepData("cocoa", "코코아 양", SheepAttribute.Choco, Rarity.Normal, new Color(0.87f, 0.73f, 0.62f), "choco_yield_up"),
+        new SheepData("berry", "딸기 양", SheepAttribute.Fruit, Rarity.Epic, new Color(1f, 0.71f, 0.77f), "fruit_time_reduce"),
+        new SheepData("peach", "복숭아 양", SheepAttribute.Fruit, Rarity.Normal, new Color(1f, 0.83f, 0.7f), "fruit_time_reduce"),
+        new SheepData("matcha", "말차 양", SheepAttribute.Tea, Rarity.Normal, new Color(0.77f, 0.89f, 0.64f), "tea_yield_up"),
+        new SheepData("earlgrey", "얼그레이 양", SheepAttribute.Tea, Rarity.Rare, new Color(0.78f, 0.74f, 0.86f), "tea_yield_up"),
+        new SheepData("soda", "소다 양", SheepAttribute.Ice, Rarity.Normal, new Color(0.7f, 0.88f, 1f), "ice_time_reduce"),
+        new SheepData("mint", "민트 빙수 양", SheepAttribute.Ice, Rarity.Epic, new Color(0.66f, 0.94f, 0.86f), "ice_time_reduce"),
+    };
+    [Tooltip("처음부터 가지고 있는 양")]
+    public StartSheep[] startSheep = { new StartSheep("milk", 1, 4), new StartSheep("choco", 1, 6), new StartSheep("berry", 1, 2) };
+
+    [Header("양의 속성·등급·고유 능력")]
+    public AttributeData[] attributes =
+    {
+        new AttributeData(SheepAttribute.Milk, "밀크", new Color(0.75f, 0.88f, 1f), "sugar_cube"),
+        new AttributeData(SheepAttribute.Choco, "초코", new Color(0.87f, 0.7f, 0.57f), "choco_chip"),
+        new AttributeData(SheepAttribute.Fruit, "과일", new Color(1f, 0.72f, 0.77f), "fruit_piece"),
+        new AttributeData(SheepAttribute.Tea, "티", new Color(0.72f, 0.88f, 0.6f), "tea_leaf"),
+        new AttributeData(SheepAttribute.Ice, "아이스", new Color(0.66f, 0.92f, 0.95f), "popping_candy"),
+    };
+    public RarityData[] rarities =
+    {
+        new RarityData(Rarity.Normal, "일반", new Color(0.74f, 0.78f, 0.72f), 1, 70f, 10f, 4f, 1f),
+        new RarityData(Rarity.Rare, "희귀", new Color(0.47f, 0.72f, 1f), 2, 24f, 15f, 4.5f, 1.5f),
+        new RarityData(Rarity.Epic, "영웅", new Color(0.8f, 0.52f, 1f), 3, 6f, 20f, 5f, 2f),
+    };
+    public SkillData[] skills =
+    {
+        new SkillData("milk_time_reduce", SkillKind.TimeReduce, "milk_pudding"),
+        new SkillData("choco_yield_up", SkillKind.YieldUp, "choco_cookie"),
+        new SkillData("fruit_time_reduce", SkillKind.TimeReduce, "berry_tanghulu"),
+        new SkillData("tea_yield_up", SkillKind.YieldUp, "matcha_latte"),
+        new SkillData("ice_time_reduce", SkillKind.TimeReduce, "soda_bingsu"),
+    };
+
+    [Header("양 뽑기와 강화")]
+    [Tooltip("한 번 뽑는 데 드는 골드")]
+    public int drawGold = 100;
+    [Tooltip("이미 있는 양이 나왔을 때 받는 강화 조각")]
+    public int shardsPerDuplicate = 3;
+    public int sheepMaxLevel = 10;
+    [Tooltip("Lv.1 → 2 강화에 드는 골드")]
+    public int upgradeGoldBase = 100;
+    [Tooltip("레벨이 오를 때마다 강화 골드가 몇 배가 되는지")]
+    public float upgradeGoldGrowth = 1.7f;
+    [Tooltip("Lv.1 → 2 강화에 드는 조각과, 레벨마다 늘어나는 조각")]
+    public int upgradeShardsBase = 2, upgradeShardsPerLevel = 1;
+    [Tooltip("레벨마다 부산물이 하나 더 나올 확률이 얼마나 오르는지 (0.05 = 5%)")]
+    public float extraDropPerLevel = 0.05f;
+    [Tooltip("레벨마다 털 골드가 얼마나 늘어나는지 (0.1 = 10%)")]
+    public float woolBonusPerLevel = 0.1f;
+
+    [Header("양을 눌렀을 때")]
+    [Tooltip("한 번 누르면 나오는 솜사탕(동전) 개수")]
+    public int puffsPerTap = 2;
+    [Tooltip("같은 양을 다시 누를 수 있게 되기까지의 시간(초)")]
+    public float tapCooldown = 1f;
 
     [Header("양")]
     [Tooltip("양이 걸어 다니는 속도")]
@@ -81,6 +182,17 @@ public class GameConfig : ScriptableObject
     public float balloonCrossSeconds = 10f;
     [Tooltip("열기구를 터치했을 때 받는 골드")]
     public int balloonGold = 50;
+
+    // ---------------------------------------------------------------- id로 찾기
+
+    public ItemData Item(string id) => Find(items, i => i.id == id, id);
+    public RecipeData Recipe(string id) => Find(recipes, r => r.id == id, id);
+    public SkillData Skill(string id) => Find(skills, s => s.id == id, id);
+    public AttributeData AttributeOf(SheepAttribute attribute) => Find(attributes, a => a.attribute == attribute, attribute.ToString());
+    public RarityData RarityOf(Rarity rarity) => Find(rarities, r => r.rarity == rarity, rarity.ToString());
+
+    static T Find<T>(T[] list, Predicate<T> match, string id) where T : class
+        => Array.Find(list, match) ?? throw new ArgumentException($"GameConfig에 '{id}'이(가) 없습니다. id의 철자를 확인하세요.");
 }
 
 /// 건설 화면의 탭
@@ -99,16 +211,23 @@ public class BuildingData
     public int price;
     [Tooltip("최대 몇 개까지 지을 수 있는지 (처음부터 놓여 있는 것도 포함)")]
     public int maxCount;
+    [Tooltip("공방일 때만: 고유한 id와, 만들 수 있는 레시피의 id 목록")]
+    public string id;
+    public string[] recipes;
+
+    public bool IsWorkshop => recipes != null && recipes.Length > 0;
 
     public BuildingData() { }
 
-    public BuildingData(string name, string sprite, BuildCategory category, int price, int maxCount)
+    public BuildingData(string name, string sprite, BuildCategory category, int price, int maxCount, string id = null, params string[] recipes)
     {
         this.name = name;
         this.sprite = sprite;
         this.category = category;
         this.price = price;
         this.maxCount = maxCount;
+        this.id = id;
+        this.recipes = recipes;
     }
 }
 

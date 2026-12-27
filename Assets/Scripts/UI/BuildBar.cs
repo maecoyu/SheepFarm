@@ -13,8 +13,8 @@ public class BuildBar : MonoBehaviour
         var panel = Ui.Image("Build Bar", Game.I.Screen.Frame, "ui_panel", Art.Cream);
         panel.raycastTarget = true;
         root = panel.rectTransform;
-        var bottom = new Vector2(0.5f, 0f);
-        Ui.Place(root, bottom, bottom, new Vector2(0f, Hud.Gap), new Vector2(1240f, 160f));
+        Layout();
+        Game.I.Screen.Changed += Layout;
 
         var left = new Vector2(0f, 0.5f);
         picture = Ui.Image("Picture", root, "field_soil", Color.white);
@@ -23,7 +23,8 @@ public class BuildBar : MonoBehaviour
         titleText = Ui.Text("Title", root, 42, TextAnchor.MiddleLeft, Art.Outline);
         Ui.Place(titleText.rectTransform, left, left, new Vector2(210f, 28f), new Vector2(560f, 50f));
         helpText = Ui.Text("Help", root, 30, TextAnchor.MiddleLeft, new Color(0.55f, 0.4f, 0.3f));
-        Ui.Place(helpText.rectTransform, left, left, new Vector2(210f, -30f), new Vector2(560f, 40f));
+        helpText.horizontalOverflow = HorizontalWrapMode.Wrap; // 세로형에서는 두 줄로
+        LayoutText();
 
         var right = new Vector2(1f, 0.5f);
         install = Ui.TextButton("설치", root, Color.white, 42, () => Game.I.Farm.Install(), out _);
@@ -31,6 +32,21 @@ public class BuildBar : MonoBehaviour
         var leave = Ui.TextButton("취소", root, new Color(1f, 0.8f, 0.86f), 42, () => Game.I.Farm.LeaveBuild(), out leaveText);
         Ui.Place(leave.rectTransform, right, right, new Vector2(-236f, 0f), new Vector2(170f, 112f));
         root.gameObject.SetActive(false);
+    }
+
+    void Layout()
+    {
+        var bottom = new Vector2(0.5f, 0f);
+        bool portrait = Game.I.Screen.Portrait;
+        Ui.Place(root, bottom, bottom, new Vector2(0f, Hud.Gap), new Vector2(Mathf.Min(1240f, Game.I.Screen.Size.x - Hud.Gap * 2f), portrait ? 190f : 160f));
+        if (helpText != null) LayoutText();
+    }
+
+    void LayoutText()
+    {
+        var left = new Vector2(0f, 0.5f);
+        titleText.rectTransform.anchoredPosition = new Vector2(210f, Game.I.Screen.Portrait ? 44f : 28f);
+        Ui.Place(helpText.rectTransform, left, left, new Vector2(210f, -30f), new Vector2(root.sizeDelta.x - 640f, 84f));
     }
 
     public void Show(bool show)

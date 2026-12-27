@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// 게임의 시작점. 재생(▶) 버튼을 누르면 자동으로 실행되어 목장·양·UI를 모두 만들어 줍니다.
@@ -14,6 +15,11 @@ public class Game : MonoBehaviour
     public Sfx Sfx { get; private set; }
     public ShopPanel Shop { get; private set; }
     public BuildShop BuildShop { get; private set; }
+    public SheepPage SheepPage { get; private set; }
+    public WorkshopPage WorkshopPage { get; private set; }
+    public InventoryPage InventoryPage { get; private set; }
+    readonly List<Page> pages = new List<Page>();
+    public bool PageOpen => pages.Exists(p => p.IsOpen);
     public SeedTray Seeds { get; private set; }
     public FieldInfo Info { get; private set; }
     public BuildBar Build { get; private set; }
@@ -53,14 +59,29 @@ public class Game : MonoBehaviour
         Seeds.Init();
         Build = gameObject.AddComponent<BuildBar>();
         Build.Init();
-        Shop = gameObject.AddComponent<ShopPanel>();
-        Shop.Init();
-        BuildShop = gameObject.AddComponent<BuildShop>();
-        BuildShop.Init();
+        Shop = AddPage<ShopPanel>();
+        BuildShop = AddPage<BuildShop>();
+        SheepPage = AddPage<SheepPage>();
+        WorkshopPage = AddPage<WorkshopPage>();
+        InventoryPage = AddPage<InventoryPage>();
         gameObject.AddComponent<PointerController>();
         Hud.SelectTab(Hud.HomeTab);
 
         State.LeveledUp += OnLeveledUp;
+    }
+
+    T AddPage<T>() where T : Page
+    {
+        var page = gameObject.AddComponent<T>();
+        page.Init();
+        pages.Add(page);
+        return page;
+    }
+
+    /// 큰 창은 한 번에 하나만
+    public void ClosePages()
+    {
+        foreach (var page in pages) page.Close();
     }
 
     void OnLeveledUp(int level)
@@ -75,7 +96,7 @@ public class Game : MonoBehaviour
 
     /// 이 화면 좌표가 UI 위인지 (UI를 누를 때 뒤의 밭이 같이 반응하지 않도록)
     public bool UiBlocks(Vector2 pixel)
-        => Shop.IsOpen || BuildShop.IsOpen || Hud.Blocks(pixel) || Seeds.Over(pixel) || Info.Over(pixel) || Build.Over(pixel);
+        => PageOpen || Hud.Blocks(pixel) || Seeds.Over(pixel) || Info.Over(pixel) || Build.Over(pixel);
 
     /// 가이드 퀘스트 배너를 눌렀을 때
     public void OnQuestTapped()

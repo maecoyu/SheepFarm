@@ -50,16 +50,20 @@ public class Sheep : MonoBehaviour
     float landTime = 99f;            // 땅에 닿은 뒤 지난 시간
     bool Airborne => Held || dropLength > 0f;
 
-    public void Init(Farm farm, Color wool, Vector2 startSpot)
+    public SheepRecord Record { get; private set; }
+    float tapWait;                   // 다시 누를 수 있을 때까지 남은 시간
+
+    public void Init(Farm farm, SheepRecord record, Vector2 startSpot)
     {
         this.farm = farm;
+        Record = record;
         spot = goal = home = startSpot;
         facing = startSpot.x < 0f ? 1f : -1f;
         waitTime = Random.Range(0.5f, 2f);
 
         shadow = Farm.NewSprite("Shadow", transform, "shadow", -2000);
         rig = Instantiate(Resources.Load<GameObject>("Sheep"), transform).GetComponent<SheepRig>();
-        rig.SetWoolColor(wool);
+        rig.SetWoolColor(record.Data.wool);
         rig.WoolPopped += ReleaseWool;
 
         bar = new WorldBar("Hunger Bar", transform, 1.5f, 0.26f, Color.white);
@@ -69,6 +73,34 @@ public class Sheep : MonoBehaviour
         bubbleIcon = Farm.NewSprite("Icon", bubble.transform, "crop_strawberry", 0);
         bubbleIcon.transform.localPosition = new Vector3(0f, 0.36f, 0f);
         bubbleIcon.transform.localScale = Vector3.one * 0.6f;
+    }
+
+    /// 공방에서 돌아오면 애니메이터가 처음 상태로 되돌아가 있으므로 동작을 다시 맞춤
+    void OnEnable()
+    {
+        if (rig != null) rig.Play(SheepMotion.Idle, 0f, true);
+    }
+
+    /// 털 하나의 골드. 레벨이 오를수록 많아짐. 5.5골드라면 5와 6이 반반씩 나와 평균이 맞음
+    int GoldPerPuff => Mathf.FloorToInt(Game.I.Config.goldPerPuff * (1f + Game.I.State.Sheep.WoolBonus(Record.level)) + Random.value * 0.999f);
+
+    /// 짧게 눌렀을 때: 솜사탕 털(골드)과 속성 부산물이 함께 나옴
+    public void Tap()
+    {
+        if (Airborne || tapWait > 0f) return;
+        var game = Game.I;
+        tapWait = game.Config.tapCooldown;
+        if (shakeTime < 0f && eatMotion < 0f) jumpTime = JumpClip;
+
+        var from = (Vector2)transform.position + new Vector2(0f, 1.2f);
+        game.Sfx.Play(Sfx.Clip.Poof, 1.2f, 0.35f);
+        for (int i = 0; i < game.Config.puffsPerTap; i++)
+            game.Fx.PuffToCoin(from + new Vector2(Random.Range(-0.6f, 0.6f), 0f), GoldPerPuff, i * 0.06f);
+
+        var item = game.Config.Item(game.Config.AttributeOf(Record.attribute).toppingId);
+        int count = game.State.Sheep.RollDrops(Record);
+        game.State.Items.Add(item.id, count);
+        game.Fx.ItemFly(item.sprite, item.name, count, from, 0.05f);
     }
 
     /// 먹이가 날아오기 시작했음을 알림 (다른 밭의 먹이가 한 마리에게 몰리지 않도록)
@@ -92,6 +124,7 @@ public class Sheep : MonoBehaviour
     {
         eatTime += Time.deltaTime;
         landTime += Time.deltaTime;
+        tapWait -= Time.deltaTime;
         walking = false;
 
         if (Held) UpdateHeld();
@@ -280,7 +313,7 @@ public class Sheep : MonoBehaviour
         var config = Game.I.Config;
         Game.I.Sfx.Play(Sfx.Clip.Poof);
         for (int i = 0; i < config.puffsPerShake; i++)
-            Game.I.Fx.PuffToCoin((Vector2)transform.position + new Vector2(Random.Range(-0.6f, 0.6f), 1.2f), config.goldPerPuff, i * 0.06f);
+            Game.I.Fx.PuffToCoin((Vector2)transform.position + new Vector2(Random.Range(-0.6f, 0.6f), 1.2f), GoldPerPuff, i * 0.06f);
     }
 
     void Draw()

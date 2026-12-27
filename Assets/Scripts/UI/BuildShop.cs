@@ -13,38 +13,49 @@ public class BuildShop : Page
         public Image Button, Coin;
     }
 
-    const float CardWidth = 350f, CardHeight = 640f, Space = 24f;
+    const float CardHeight = 600f, Space = 24f;
     static readonly string[] TabNames = { "ALL", "농사", "구조물" };
 
     readonly List<Card> cards = new List<Card>();
-    readonly Image[] tabs = new Image[3];
-    ScrollRect list;
+    int tab;
 
-    public void Init()
+    protected override void Build()
     {
+        cards.Clear();
         BuildFrame("건설", "icon_build", new Color(0.72f, 0.88f, 0.6f));
 
         for (int i = 0; i < TabNames.Length; i++)
         {
             int index = i;
             int count = Game.I.Farm.Catalog.FindAll(d => InTab(d, index)).Count;
-            tabs[i] = Ui.TextButton($"{TabNames[i]}  {count}", root, Idle, 40, () => Select(index), out _);
-            Ui.Place(tabs[i].rectTransform, TopLeft, TopLeft, new Vector2(32f + i * 264f, -HeaderHeight - 30f), new Vector2(250f, 88f));
+            float tabWidth = Portrait ? 200f : 250f;
+            Button($"{TabNames[i]}  {count}", root, i == tab ? Active : Idle, 40, 32f + i * (tabWidth + 14f), HeaderHeight + 30f, tabWidth, 88f, () => Select(index));
         }
         var move = Ui.TextButton("배치 옮기기", root, new Color(0.78f, 0.9f, 1f), 38, () => { Close(); Game.I.Farm.StartBuild(null); }, out _);
         Ui.Place(move.rectTransform, TopRight, TopRight, new Vector2(-32f, -HeaderHeight - 30f), new Vector2(280f, 88f));
 
-        list = ScrollList("List", true);
+        // 가로형은 옆으로 넘기는 한 줄, 세로형은 아래로 넘기는 세 줄
+        var list = ScrollList("List", !Portrait);
         Stretch(list.viewport, 0f, 20f, 0f, HeaderHeight + 136f);
-        foreach (var data in Game.I.Farm.Catalog) cards.Add(BuildCard(data));
-        Select(0);
+        float width = Portrait ? (Size.x - 64f - Space * 2f) / 3f : 350f;
+        int n = 0;
+        foreach (var data in Game.I.Farm.Catalog)
+        {
+            if (!InTab(data, tab)) continue;
+            var card = BuildCard(data, list.content, width);
+            cards.Add(card);
+            if (Portrait) Ui.Place(card.Rect, TopLeft, TopLeft, new Vector2(32f + n % 3 * (width + Space), -10f - n / 3 * (CardHeight + Space)), new Vector2(width, CardHeight));
+            else Ui.Place(card.Rect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(32f + n * (width + Space), 0f), new Vector2(width, CardHeight));
+            n++;
+        }
+        SetLength(list, Portrait ? 10f + Mathf.Ceil(n / 3f) * (CardHeight + Space) : 40f + n * (width + Space));
     }
 
     static bool InTab(BuildingData data, int tab) => tab == 0 || (int)data.category == tab - 1;
 
-    Card BuildCard(BuildingData data)
+    Card BuildCard(BuildingData data, Transform parent, float width)
     {
-        var panel = Ui.Image("Card " + data.name, list.content, "ui_panel", Art.Cream);
+        var panel = Ui.Image("Card " + data.name, parent, "ui_panel", Art.Cream);
         var card = new Card { Data = data, Rect = panel.rectTransform };
         Ui.Clickable(panel, () => Choose(data));
 
@@ -55,32 +66,26 @@ public class BuildShop : Page
 
         var picture = Ui.Image("Picture", panel.transform, data.sprite, Color.white);
         picture.preserveAspect = true;
-        Ui.Place(picture.rectTransform, Top, Ui.Center, new Vector2(0f, -240f), new Vector2(280f, 290f));
-        var name = Ui.Text("Name", panel.transform, 42, TextAnchor.MiddleCenter, Art.Outline);
-        name.text = data.name;
-        Ui.Place(name.rectTransform, Top, Ui.Center, new Vector2(0f, -440f), new Vector2(320f, 50f));
+        Ui.Place(picture.rectTransform, Top, Ui.Center, new Vector2(0f, -226f), new Vector2(width - 60f, 270f));
+        Label("Name", panel.transform, data.name, 42, TextAnchor.MiddleCenter, 14f, 382f, width - 28f, 58f);
 
         var bottom = new Vector2(0.5f, 0f);
         card.Button = Ui.TextButton("", panel.transform, Green, 42, () => Choose(data), out card.Price);
-        Ui.Place(card.Button.rectTransform, bottom, Ui.Center, new Vector2(0f, 82f), new Vector2(290f, 104f));
+        Ui.Place(card.Button.rectTransform, bottom, Ui.Center, new Vector2(0f, 82f), new Vector2(width - 50f, 104f));
         card.Coin = Ui.Image("Coin", card.Button.transform, "coin", Color.white);
-        Ui.Place(card.Coin.rectTransform, new Vector2(0f, 0.5f), Ui.Center, new Vector2(62f, 0f), new Vector2(60f, 60f));
+        Ui.Place(card.Coin.rectTransform, new Vector2(0f, 0.5f), Ui.Center, new Vector2(52f, 0f), new Vector2(56f, 56f));
+        card.Price.resizeTextForBestFit = true;
+        card.Price.resizeTextMinSize = 24;
+        card.Price.resizeTextMaxSize = 42;
+        card.Price.horizontalOverflow = HorizontalWrapMode.Wrap;
         return card;
     }
 
-    void Select(int tab)
+    void Select(int index)
     {
-        for (int i = 0; i < tabs.Length; i++) tabs[i].color = i == tab ? Active : Idle;
-        float x = 32f;
-        foreach (var card in cards)
-        {
-            bool show = InTab(card.Data, tab);
-            card.Rect.gameObject.SetActive(show);
-            if (!show) continue;
-            Ui.Place(card.Rect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(x, 0f), new Vector2(CardWidth, CardHeight));
-            x += CardWidth + Space;
-        }
-        SetLength(list, x + 8f);
+        tab = index;
+        ForgetScroll();
+        Draw();
     }
 
     void Choose(BuildingData data)
@@ -104,8 +109,11 @@ public class BuildShop : Page
         {
             int price = game.Farm.NextPrice(card.Data);
             card.Count.text = $"{game.Farm.CountOf(card.Data)}/{game.Farm.MaxOf(card.Data)}";
-            card.Price.text = price < 0 ? "모두 지음" : price.ToString("N0");
-            card.Price.rectTransform.anchoredPosition = new Vector2(price < 0 ? 0f : 24f, 0f);
+            card.Price.text = price < 0 ? "모두 지음" : $"짓기 {price:N0}";
+            // 가격은 동전 오른쪽의 남은 자리에
+            float width = card.Button.rectTransform.sizeDelta.x;
+            card.Price.rectTransform.anchoredPosition = new Vector2(price < 0 ? 0f : 33f, 0f);
+            card.Price.rectTransform.sizeDelta = new Vector2(price < 0 ? width - 40f : width - 106f, 58f);
             card.Coin.enabled = price >= 0;
             card.Button.color = price >= 0 && game.State.Gold >= price ? Green : Gray;
         }

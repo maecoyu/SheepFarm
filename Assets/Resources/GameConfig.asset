@@ -35,7 +35,7 @@ MonoBehaviour:
     unlockLevel: 4
   autoReplant: 1
   landPrices: 320000006400000096000000fa0000009001000058020000520300007e040000dc050000
-  startGold: 100
+  startGold: 3000
   sheepSpeed: 0.9
   eatPuffScale: 1.2
   sheepHoldSeconds: 0.18

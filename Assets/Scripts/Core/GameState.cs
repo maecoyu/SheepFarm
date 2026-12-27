@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 /// 골드·결정·경험치 같은 "숫자"만 담당합니다. 화면 연출은 전혀 모릅니다.
 public class GameState
@@ -9,6 +10,10 @@ public class GameState
     public int Exp { get; private set; }
     public int ExpToNext => Math.Max(1, config.expPerLevel * Level);
     public QuestTracker Quest { get; }
+    public Inventory Items { get; }
+    public SheepBook Sheep { get; }
+    /// 지어진 공방들의 생산 대기열
+    public readonly List<Production> Workshops = new List<Production>();
 
     public event Action<int> LeveledUp;
 
@@ -19,6 +24,28 @@ public class GameState
         this.config = config;
         Gold = config.startGold;
         Quest = new QuestTracker(config);
+        Items = new Inventory(config);
+        Sheep = new SheepBook(config);
+    }
+
+    /// 새로 지은 공방. id는 "milk_workshop_1"처럼 같은 건물끼리 번호가 붙음
+    public Production AddWorkshop(BuildingData building)
+    {
+        int number = Workshops.FindAll(w => w.Building == building).Count + 1;
+        var production = new Production($"{building.id}_{number}", building, config, this);
+        Workshops.Add(production);
+        return production;
+    }
+
+    public Production Workshop(string id) => Workshops.Find(w => w.Id == id);
+
+    /// 디저트를 팔고 받은 골드를 돌려줌. 팔 수 없으면 0
+    public int Sell(ItemData item, int count)
+    {
+        if (!item.dessert || !Items.TryTake(item.id, count)) return 0;
+        int gold = item.sellPrice * count;
+        AddGold(gold);
+        return gold;
     }
 
     public void AddGold(int amount)

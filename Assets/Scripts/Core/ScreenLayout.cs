@@ -2,14 +2,15 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// 가로형(16:9) 화면 틀을 관리합니다.
-/// PC에서는 창 안에 16:9 틀을 그리고, 휴대폰에서는 화면 전체를 씁니다.
+/// 가로형(16:9) / 세로형(9:16) 화면 틀을 관리합니다.
+/// PC에서는 창 안에 비율에 맞는 틀을 그리고, 휴대폰에서는 화면 전체를 씁니다.
 ///
 /// 단위 약속: 확대 배율이 1일 때 게임 월드 1칸 = UI 100단위. 덕분에 월드 ↔ UI 좌표 변환이 간단합니다.
 public class ScreenLayout : MonoBehaviour
 {
     public const float UiPerWorld = 100f;
-    const float Aspect = 16f / 9f;
+    /// 세로형인지
+    public bool Portrait { get; private set; }
 
     /// 모든 게임 UI가 들어가는 사각형
     public RectTransform Frame { get; private set; }
@@ -33,6 +34,7 @@ public class ScreenLayout : MonoBehaviour
 
     public void Init()
     {
+        if (Application.isMobilePlatform) ApplyOrientation(false);
         Cam = Camera.main;
         if (Cam == null)
         {
@@ -65,21 +67,42 @@ public class ScreenLayout : MonoBehaviour
         if (Screen.width != lastWidth || Screen.height != lastHeight || Screen.safeArea != lastSafe) Recalculate();
     }
 
+    /// 가로형 ↔ 세로형. 휴대폰에서는 화면이 실제로 돌아간 뒤에 Portrait가 바뀜
+    public void SetPortrait(bool portrait)
+    {
+        if (portrait == Portrait) return;
+        if (Application.isMobilePlatform) { ApplyOrientation(portrait); return; }
+        Portrait = portrait;
+        Recalculate();
+    }
+
+    static void ApplyOrientation(bool portrait)
+    {
+        Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = portrait;
+        Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = !portrait;
+        // 방향을 한 번 정한 뒤 자동 회전으로 두면, 허용한 방향 안에서만 돌아감
+        Screen.orientation = portrait ? ScreenOrientation.Portrait : ScreenOrientation.LandscapeLeft;
+        Screen.orientation = ScreenOrientation.AutoRotation;
+    }
+
     void Recalculate()
     {
+        if (Application.isMobilePlatform) Portrait = Screen.height > Screen.width;
         lastWidth = Screen.width;
         lastHeight = Screen.height;
         lastSafe = Screen.safeArea;
 
+        var design = Portrait ? new Vector2(1080f, 1920f) : new Vector2(1920f, 1080f);
         framePixels = lastSafe;
         if (!Application.isMobilePlatform)
         {
-            float w = Mathf.Min(lastSafe.width, lastSafe.height * Aspect);
-            float h = w / Aspect;
+            float aspect = design.x / design.y;
+            float w = Mathf.Min(lastSafe.width, lastSafe.height * aspect);
+            float h = w / aspect;
             framePixels = new Rect(lastSafe.x + (lastSafe.width - w) / 2f, lastSafe.y + (lastSafe.height - h) / 2f, w, h);
         }
 
-        scale = Mathf.Max(0.01f, Mathf.Min(framePixels.width / 1920f, framePixels.height / 1080f));
+        scale = Mathf.Max(0.01f, Mathf.Min(framePixels.width / design.x, framePixels.height / design.y));
         canvas.scaleFactor = scale;
         Size = framePixels.size / scale;
         Ui.Place(Frame, Vector2.zero, Vector2.zero, framePixels.position / scale, Size);

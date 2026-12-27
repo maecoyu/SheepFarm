@@ -150,6 +150,36 @@ public class FxLayer : MonoBehaviour
         });
     }
 
+    /// 부산물·디저트가 톡 튀어나와 인벤토리 버튼으로 날아감. 개수는 이미 늘어나 있고 이것은 연출만
+    public void ItemFly(string sprite, string label, int count, Vector2 fromWorld, float delay)
+    {
+        int shown = Mathf.Min(count, 5);
+        for (int i = 0; i < shown; i++)
+        {
+            bool first = i == 0;
+            var top = fromWorld + new Vector2((i - (shown - 1) / 2f) * 0.7f + UnityEngine.Random.Range(-0.15f, 0.15f), UnityEngine.Random.Range(0.9f, 1.3f));
+            Play(sprite, 84f, delay + i * 0.07f, 1.15f, (img, t) =>
+            {
+                const float Up = 0.4f; // 튀어 올라 잠깐 머무는 구간
+                var from = screen.WorldToUi(top);
+                if (t < Up)
+                {
+                    float k = t / Up;
+                    img.rectTransform.anchoredPosition = Vector2.LerpUnclamped(screen.WorldToUi(fromWorld), from, Ease.OutBack(k));
+                    img.rectTransform.localScale = Vector3.one * Mathf.LerpUnclamped(0.3f, 1f, Ease.OutBack(k));
+                    return;
+                }
+                float move = Ease.InOut((t - Up) / (1f - Up));
+                img.rectTransform.anchoredPosition = Ease.Arc(from, FromUi(Game.I.Hud.BagIcon), 90f, move);
+                img.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.6f, move);
+            }, () =>
+            {
+                Game.I.Hud.PopBag();
+                if (first) Game.I.Hud.ShowGain(sprite, $"{label} +{count}");
+            });
+        }
+    }
+
     public void CrystalFly(Vector2 fromUi, int amount)
     {
         if (amount <= 0) return;

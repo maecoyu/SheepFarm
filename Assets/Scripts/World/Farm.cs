@@ -5,8 +5,6 @@ using UnityEngine;
 [DefaultExecutionOrder(-40)] // 카메라가 먼저 움직인 뒤에 연출·정보창이 위치를 잡도록
 public class Farm : MonoBehaviour
 {
-    public static readonly Color ChocoWool = new Color(0.72f, 0.54f, 0.45f);
-
     // ---- 배치. 모두 칸(TileGrid) 단위입니다. (0,0)이 화면 가운데
     static readonly Vector2Int PastureCell = new Vector2Int(-2, 2); // 목초지(3×3칸)의 가운데 칸
     static readonly Vector2 Pasture = TileGrid.Center(PastureCell);
@@ -15,7 +13,9 @@ public class Farm : MonoBehaviour
     public const float BalloonY = 2.4f;
 
     public readonly List<Field> Fields = new List<Field>();
+    /// 목장에 나와 있는 양들. 공방에 배치된 양은 빠짐
     public readonly List<Sheep> Flock = new List<Sheep>();
+    readonly Dictionary<SheepRecord, Sheep> sheepOf = new Dictionary<SheepRecord, Sheep>();
     public SkyBalloon Balloon { get; private set; }
     public readonly List<Structure> Structures = new List<Structure>();
     readonly HashSet<Vector2Int> blocked = new HashSet<Vector2Int>(); // 목초지가 차지한 칸
@@ -31,6 +31,7 @@ public class Farm : MonoBehaviour
     {
         screen = Game.I.Screen;
         Catalog.Add(FieldProduct);
+        Catalog.AddRange(Game.I.Config.workshops);
         Catalog.AddRange(Game.I.Config.structures);
         for (int x = -1; x <= 1; x++)
         for (int y = -1; y <= 1; y++) blocked.Add(PastureCell + new Vector2Int(x, y));
@@ -45,25 +46,22 @@ public class Farm : MonoBehaviour
         AddStructure("lollipop", new Vector2Int(2, 2));
         BuildGrid();
 
-        AddSheep("Milk Sheep", Color.white, new Vector2(-0.35f, 0.05f));
-        // 초코 양 전용 그림이 나오기 전까지는 같은 양의 털만 초코색으로 물들임
-        AddSheep("Choco Sheep", ChocoWool, new Vector2(0.35f, -0.05f));
+        var book = Game.I.State.Sheep;
+        foreach (var record in book.Records)
+            if (record.owned) AddSheep(record);
+        book.Obtained += AddSheep;
+        book.Moved += OnSheepMoved;
 
         Balloon = NewChild("Balloon", transform).AddComponent<SkyBalloon>();
         Balloon.Init();
-        MoveCamera();
+        GoHome();
+        wasPortrait = screen.Portrait;
+        screen.Changed += OnScreenChanged;
     }
 
     /// 처음부터 놓여 있는 구조물
     void AddStructure(string sprite, Vector2Int cell)
         => Create(Catalog.Find(d => d.sprite == sprite) ?? new BuildingData(sprite, sprite, BuildCategory.Structure, 0, 1), cell);
-
-    void AddSheep(string name, Color wool, Vector2 spot)
-    {
-        var sheep = NewChild(name, transform).AddComponent<Sheep>();
-        sheep.Init(this, wool, spot);
-        Flock.Add(sheep);
-    }
 
     void Update()
     {
@@ -71,11 +69,11 @@ public class Farm : MonoBehaviour
         {
             float k = 1f - Mathf.Exp(-10f * Time.deltaTime);
             pan = Vector2.Lerp(pan, Vector2.zero, k);
-            screen.SetZoom(Mathf.Lerp(screen.Zoom, 1f, k));
-            if (pan.sqrMagnitude < 0.0001f && Mathf.Abs(screen.Zoom - 1f) < 0.001f)
+            screen.SetZoom(Mathf.Lerp(screen.Zoom, HomeZoom, k));
+            if (pan.sqrMagnitude < 0.0001f && Mathf.Abs(screen.Zoom - HomeZoom) < 0.001f)
             {
                 pan = Vector2.zero;
-                screen.SetZoom(1f);
+                screen.SetZoom(HomeZoom);
                 StopRecentering();
             }
         }
@@ -92,7 +90,7 @@ public class Farm : MonoBehaviour
 
     // ---------------------------------------------------------------- 건설
 
-    public const string NoGold = "골드가 부족해요. 양에게 밥을 주고 동전을 모아 보세요!";
+    public const string NoGold = "골드가 부족해요. 양을 누르거나 밥을 주고 모아 보세요!";
 
     /// 건설 화면에 나오는 상품들. 경작지 + GameConfig의 구조물
     public readonly List<BuildingData> Catalog = new List<BuildingData>();
@@ -278,7 +276,14 @@ public class Farm : MonoBehaviour
             Fields.Add(field);
             return field;
         }
-        var structure = child.AddComponent<Structure>();
+        Structure structure;
+        if (data.IsWorkshop)
+        {
+            var workshop = child.AddComponent<Workshop>();
+            workshop.Attach(Game.I.State.AddWorkshop(data));
+            structure = workshop;
+        }
+        else structure = child.AddComponent<Structure>();
         structure.Init(data, cell);
         Structures.Add(structure);
         return structure;
@@ -336,7 +341,43 @@ public class Farm : MonoBehaviour
         return null;
     }
 
+    /// 손가락 아래의 공방. 겹쳐 있으면 앞에 있는 공방. bubble이면 완성 말풍선만 봄
+    public Workshop WorkshopAt(Vector2 world, bool bubble = false)
+    {
+        Workshop best = null;
+        foreach (var structure in Structures)
+            if (structure is Workshop workshop && (bubble ? workshop.BubbleHit(world) : workshop.Contains(world)) && (best == null || workshop.Foot.y < best.Foot.y)) best = workshop;
+        return best;
+    }
+
     // ---------------------------------------------------------------- 양
+
+    // 목초지 안에는 네 마리까지만. 그 뒤에 온 양은 목장 여기저기에서 지냄
+    static readonly Vector2[] PastureSpots = { new Vector2(-0.35f, 0.05f), new Vector2(0.35f, -0.05f), new Vector2(0f, -0.45f), new Vector2(0f, 0.35f) };
+
+    void AddSheep(SheepRecord record)
+    {
+        var sheep = NewChild(record.name, transform).AddComponent<Sheep>();
+        int number = sheepOf.Count;
+        var spot = number < PastureSpots.Length ? PastureSpots[number]
+            : PastureSpot(LandingSpot(new Vector2(Random.Range(-6f, 7f), Random.Range(-3.6f, 0.5f)), sheep));
+        sheep.Init(this, record, spot);
+        sheepOf[record] = sheep;
+        Flock.Add(sheep);
+    }
+
+    /// 공방에 배치되면 목장에서 사라지고, 해제되면 돌아옴
+    void OnSheepMoved(SheepRecord record)
+    {
+        var sheep = sheepOf[record];
+        bool grazing = record.assignedBuildingId == null;
+        Flock.Remove(sheep);
+        if (grazing) Flock.Add(sheep);
+        sheep.gameObject.SetActive(grazing);
+        if (!grazing) return;
+        if (!CanStand(sheep.transform.position)) sheep.StepAside();
+        Game.I.Fx.Sparkles((Vector2)sheep.transform.position + new Vector2(0f, 1f), 8, 110f);
+    }
 
     /// 목초지 안쪽 좌표(-1~1 마름모) → 월드 좌표
     public Vector2 PasturePoint(Vector2 spot)
@@ -425,7 +466,7 @@ public class Farm : MonoBehaviour
     /// 확대한 채로 양을 화면 끝까지 끌고 가면 그쪽으로 화면을 밀어 줌
     public void EdgeScroll(Vector2 pixel)
     {
-        if (screen.Zoom <= 1f) return;
+        if (screen.Zoom <= HomeZoom) return;
         const float Band = 130f; // UI 단위
         var ui = screen.WorldToUi(screen.ScreenToWorld(pixel));
         float right = screen.Size.x / 2f - Band;
@@ -452,7 +493,29 @@ public class Farm : MonoBehaviour
         zoomAnchor = anchorPixel;
     }
 
-    static float ClampZoom(float zoom) => Mathf.Clamp(zoom, Game.I.Config.zoomMin, Game.I.Config.zoomMax);
+    // 세로형은 화면이 좁으므로 기본 배율을 낮춰 목장 전체가 보이게 함
+    const float PortraitZoom = 0.58f;
+    float HomeZoom => screen.Portrait ? PortraitZoom : 1f;
+    bool wasPortrait;
+
+    float ClampZoom(float zoom) => Mathf.Clamp(zoom, Mathf.Min(Game.I.Config.zoomMin, HomeZoom), Game.I.Config.zoomMax);
+
+    void OnScreenChanged()
+    {
+        if (screen.Portrait != wasPortrait) GoHome();
+        wasPortrait = screen.Portrait;
+        MoveCamera();
+    }
+
+    /// 원래 위치와 배율로 바로 이동
+    void GoHome()
+    {
+        recentering = false;
+        pan = Vector2.zero;
+        zoomTarget = HomeZoom;
+        screen.SetZoom(HomeZoom);
+        MoveCamera();
+    }
 
     /// anchorPixel 아래에 있던 땅이 확대/축소 뒤에도 같은 자리에 보이도록 카메라를 같이 옮김
     void ApplyZoom(float zoom, Vector2 anchorPixel)
@@ -469,7 +532,7 @@ public class Farm : MonoBehaviour
     void ClampPan()
     {
         var half = screen.HalfView;
-        var extra = Vector2.Max(half * screen.Zoom - half, Vector2.zero);
+        var extra = Vector2.Max(new Vector2(9.6f, 5.4f) - half, Vector2.zero); // 가로형 기본 배율에서 보이는 범위가 기준
         float x = PanMargin + extra.x, y = PanMargin + extra.y;
         pan = new Vector2(Mathf.Clamp(pan.x, -x, x), Mathf.Clamp(pan.y, -y, y));
     }

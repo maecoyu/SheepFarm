@@ -1,19 +1,19 @@
 using UnityEngine;
 
-/// 헛간·가판대·나무 같은 구조물 1개. 지금은 모두 장식입니다.
+/// 헛간·가판대·나무 같은 구조물 1개. 그 자체로는 장식이고, 디저트 공방은 Workshop.
 public class Structure : Placeable
 {
     // 규격(Docs/ArtGuide.md)이 생기기 전의 그림이라 크기와 높이를 따로 맞춤
     public const float Scale = 0.75f;
     public static readonly Vector2 Offset = new Vector2(0f, -0.25f);
 
-    SpriteRenderer picture;
+    protected SpriteRenderer picture;
     float popTime = 99f;
 
     /// 그림의 발이 닿는 자리 (양이 피해 다니는 기준)
     public Vector2 Foot => TileGrid.Center(Cell) + Offset;
 
-    public void Init(BuildingData data, Vector2Int cell)
+    public virtual void Init(BuildingData data, Vector2Int cell)
     {
         Data = data;
         picture = Farm.NewSprite("Picture", transform, data.sprite, 0);
@@ -46,7 +46,7 @@ public class Structure : Placeable
         return Mathf.Abs(d.x) < size.x * 0.4f && d.y > 0f && d.y < size.y * 0.95f;
     }
 
-    void Update()
+    protected virtual void Update()
     {
         if (popTime > 1f) return;
         popTime += Time.deltaTime;
