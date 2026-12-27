@@ -12,6 +12,7 @@ public class GameState
     public QuestTracker Quest { get; }
     public Inventory Items { get; }
     public SheepBook Sheep { get; }
+    public LandBook Land { get; }
     /// 지어진 공방들의 생산 대기열
     public readonly List<Production> Workshops = new List<Production>();
 
@@ -26,6 +27,7 @@ public class GameState
         Quest = new QuestTracker(config);
         Items = new Inventory(config);
         Sheep = new SheepBook(config);
+        Land = new LandBook(config);
     }
 
     /// 새로 지은 공방. id는 "milk_workshop_1"처럼 같은 건물끼리 번호가 붙음

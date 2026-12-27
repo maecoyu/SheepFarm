@@ -150,6 +150,17 @@ public class FxLayer : MonoBehaviour
         });
     }
 
+    /// 땅을 넓히는 동안 피어오르는 먼지
+    public void Dust(Vector2 world)
+    {
+        Play("puff", 90f, 0f, 1f, (img, t) =>
+        {
+            img.rectTransform.anchoredPosition = screen.WorldToUi(world + new Vector2(0f, t * 0.8f));
+            img.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.4f, 1.1f, Ease.OutQuad(t)) * screen.Zoom;
+            img.color = new Color(1f, 0.97f, 0.88f, 0.8f * (1f - t));
+        });
+    }
+
     /// 부산물·디저트가 톡 튀어나와 인벤토리 버튼으로 날아감. 개수는 이미 늘어나 있고 이것은 연출만
     public void ItemFly(string sprite, string label, int count, Vector2 fromWorld, float delay)
     {

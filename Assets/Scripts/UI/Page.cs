@@ -242,6 +242,7 @@ public abstract class Page : MonoBehaviour
         if (game.Farm.Building) game.Farm.StopBuild();
         game.Seeds.Close();
         game.Info.Close();
+        game.LandInfo.Close();
         game.ClosePages();
         ForgetScroll();
         root.gameObject.SetActive(true);

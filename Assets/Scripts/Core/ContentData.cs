@@ -128,6 +128,31 @@ public class RecipeData
     }
 }
 
+/// 재료 한 가지와 개수
+[Serializable]
+public class ItemCount
+{
+    [Tooltip("부산물이나 디저트의 id")]
+    public string id;
+    public int count;
+
+    public ItemCount() { }
+    public ItemCount(string id, int count) { this.id = id; this.count = count; }
+}
+
+/// 땅을 한 번 넓히는 데 드는 재화와 시간
+[Serializable]
+public class LandCost
+{
+    public int gold;
+    public ItemCount[] items = { };
+    [Tooltip("확장이 끝날 때까지 기다리는 시간(초)")]
+    public float seconds;
+
+    public LandCost() { }
+    public LandCost(int gold, float seconds, params ItemCount[] items) { this.gold = gold; this.seconds = seconds; this.items = items; }
+}
+
 /// 처음부터 가지고 있는 양
 [Serializable]
 public class StartSheep

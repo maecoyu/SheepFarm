@@ -23,6 +23,24 @@ public class GameConfig : ScriptableObject
     [Tooltip("처음 시작할 때 가진 골드. 첫 번째 땅 가격보다 크거나 같아야 합니다")]
     public int startGold = 3000;
 
+    [Header("땅 확장")]
+    [Tooltip("첫 번째 확장부터 순서대로 드는 재화와 시간. 넓힐 수 있는 땅은 12곳이고, 줄이 모자라면 마지막 줄을 계속 씁니다")]
+    public LandCost[] landExpansions =
+    {
+        new LandCost(300, 30f, new ItemCount("sugar_cube", 3)),
+        new LandCost(600, 60f, new ItemCount("choco_chip", 5)),
+        new LandCost(1000, 120f, new ItemCount("fruit_piece", 6), new ItemCount("milk_pudding", 2)),
+        new LandCost(1500, 180f, new ItemCount("sugar_cube", 8), new ItemCount("choco_cookie", 2)),
+        new LandCost(2200, 300f, new ItemCount("choco_chip", 8), new ItemCount("berry_tanghulu", 3)),
+        new LandCost(3000, 420f, new ItemCount("tea_leaf", 8), new ItemCount("milk_pudding", 4)),
+        new LandCost(4000, 600f, new ItemCount("popping_candy", 8), new ItemCount("matcha_latte", 3)),
+        new LandCost(5200, 780f, new ItemCount("fruit_piece", 12), new ItemCount("soda_bingsu", 3)),
+        new LandCost(6600, 960f, new ItemCount("choco_cookie", 5), new ItemCount("berry_tanghulu", 5)),
+        new LandCost(8200, 1200f, new ItemCount("matcha_latte", 5), new ItemCount("soda_bingsu", 5)),
+        new LandCost(10000, 1500f, new ItemCount("milk_pudding", 8), new ItemCount("choco_cookie", 8)),
+        new LandCost(12000, 1800f, new ItemCount("berry_tanghulu", 8), new ItemCount("matcha_latte", 8), new ItemCount("soda_bingsu", 8)),
+    };
+
     [Header("디저트 공방 (건설 화면의 구조물 탭에 나옵니다)")]
     public BuildingData[] workshops =
     {

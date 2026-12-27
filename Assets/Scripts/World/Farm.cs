@@ -18,6 +18,8 @@ public class Farm : MonoBehaviour
     readonly Dictionary<SheepRecord, Sheep> sheepOf = new Dictionary<SheepRecord, Sheep>();
     public SkyBalloon Balloon { get; private set; }
     public readonly List<Structure> Structures = new List<Structure>();
+    /// 부지 16곳의 모습
+    public readonly List<LotView> Lots = new List<LotView>();
     readonly HashSet<Vector2Int> blocked = new HashSet<Vector2Int>(); // 목초지가 차지한 칸
 
     ScreenLayout screen;
@@ -33,16 +35,17 @@ public class Farm : MonoBehaviour
         Catalog.Add(FieldProduct);
         Catalog.AddRange(Game.I.Config.workshops);
         Catalog.AddRange(Game.I.Config.structures);
+        BuildLand();
         for (int x = -1; x <= 1; x++)
         for (int y = -1; y <= 1; y++) blocked.Add(PastureCell + new Vector2Int(x, y));
 
         var pasture = NewSprite("Pasture", transform, "pasture", -3500).transform;
         pasture.localPosition = Pasture + new Vector2(0f, 0.15f) * PastureScale;
         pasture.localScale = Vector3.one * PastureScale;
-        AddStructure("barn", new Vector2Int(-4, 2));
+        AddStructure("barn", new Vector2Int(-3, 0));
         AddStructure("stall", new Vector2Int(-1, -2));
-        AddStructure("tree", new Vector2Int(0, -3));
-        AddStructure("tree", new Vector2Int(2, -5));
+        AddStructure("tree", new Vector2Int(-2, -2));
+        AddStructure("tree", new Vector2Int(2, -2));
         AddStructure("lollipop", new Vector2Int(2, 2));
         BuildGrid();
 
@@ -65,6 +68,7 @@ public class Farm : MonoBehaviour
 
     void Update()
     {
+        Land.Tick(Time.deltaTime);
         if (recentering)
         {
             float k = 1f - Mathf.Exp(-10f * Time.deltaTime);
@@ -87,6 +91,67 @@ public class Farm : MonoBehaviour
 
     void MoveCamera()
         => screen.Cam.transform.position = new Vector3(pan.x, pan.y - Game.I.Hud.PlayAreaOffset / ScreenLayout.UiPerWorld / screen.Zoom, -10f);
+
+    // ---------------------------------------------------------------- 땅
+
+    static LandBook Land => Game.I.State.Land;
+
+    void BuildLand()
+    {
+        screen.Cam.backgroundColor = LotView.Wild;
+        foreach (var lot in Land.Lots)
+        {
+            var view = NewChild("Lot", transform).AddComponent<LotView>();
+            view.Init(lot);
+            Lots.Add(view);
+        }
+        Land.Changed += OnLandChanged;
+
+        // 목장 바깥은 화면 끝까지 숲
+        var forest = NewChild("Forest", transform).transform;
+        for (int x = -16; x <= 16; x++)
+        for (int y = -16; y <= 16; y++)
+        {
+            var cell = new Vector2Int(x, y);
+            var spot = TileGrid.Center(cell);
+            if (Land.LotAt(cell) != null || Mathf.Abs(spot.x) > 19f || Random.value < 0.3f) continue;
+            LotView.Plant(forest, spot, Random.value < 0.8f ? "wild_pine" : "wild_bush");
+        }
+    }
+
+    void OnLandChanged(Lot changed)
+    {
+        foreach (var view in Lots)
+        {
+            if (view.Lot == changed && changed.State == LotState.Open) view.PlayOpen();
+            view.Refresh();
+        }
+        if (Building) RefreshGrid();
+    }
+
+    /// 아직 열리지 않은 땅을 눌렀을 때. 그런 땅이 아니면 false
+    public bool TapLand(Vector2 world)
+    {
+        var lot = Land.LotAt(TileGrid.CellAt(world));
+        if (lot == null || lot.State == LotState.Open) return false;
+        var game = Game.I;
+        switch (lot.State)
+        {
+            case LotState.Ready:
+                Land.TryOpen(lot);
+                game.Sfx.Play(Sfx.Clip.Fanfare);
+                game.Hud.Toast("새 땅이 열렸어요! 이제 여기에도 지을 수 있어요.");
+                break;
+            case LotState.Expanding:
+                game.Hud.Toast($"땅을 넓히는 중이에요. {CropData.TimeText(lot.SecondsLeft)} 남았어요!");
+                break;
+            default:
+                if (Land.CanExpand(lot)) game.LandInfo.Show(Lots.Find(v => v.Lot == lot));
+                else game.Hud.Toast("열린 땅과 붙어 있는 곳부터 넓힐 수 있어요!");
+                break;
+        }
+        return true;
+    }
 
     // ---------------------------------------------------------------- 건설
 
@@ -129,7 +194,7 @@ public class Farm : MonoBehaviour
         for (int y = -10; y <= 10; y++)
         {
             var cell = new Vector2Int(x, y);
-            if (blocked.Contains(cell) || !TileGrid.InBounds(cell)) continue;
+            if (blocked.Contains(cell) || Land.LotAt(cell) == null) continue;
             var tile = NewTile("Cell", -3400, 0.94f);
             tile.transform.localPosition = TileGrid.Center(cell);
             tile.color = new Color(1f, 1f, 1f, 0.35f);
@@ -152,6 +217,7 @@ public class Farm : MonoBehaviour
     {
         Game.I.Seeds.Close();
         Game.I.Info.Close();
+        Game.I.LandInfo.Close();
         Product = product;
         PlacedAny = false;
         if (product != null)
@@ -309,7 +375,7 @@ public class Farm : MonoBehaviour
 
     /// 이 칸에 놓을 수 있는지. moving: 지금 옮기는 중인 것 (자기 자리는 빈 칸으로 침)
     public bool CanBuild(Vector2Int cell, Placeable moving = null)
-        => TileGrid.InBounds(cell) && !blocked.Contains(cell)
+        => Land.IsOpen(cell) && !blocked.Contains(cell)
            && !Fields.Exists(f => f != moving && f.Cell == cell) && !Structures.Exists(s => s != moving && s.Cell == cell);
 
     /// 옮기던 것을 내려놓음. 놓을 수 없는 칸이면 원래 자리로. 심어 둔 작물은 그대로
@@ -393,10 +459,10 @@ public class Farm : MonoBehaviour
     /// 목초지 안에서 양이 서 있을 수 있는 범위 (1 = 울타리)
     public const float PastureInside = 0.8f;
 
-    /// 양이 서 있을 수 있는 자리인지: 울타리·밭·건물 위와 목장 바깥은 안 됨
+    /// 양이 서 있을 수 있는 자리인지: 울타리·밭·건물 위와 열리지 않은 땅은 안 됨
     public bool CanStand(Vector2 world)
     {
-        if (world != ClampToFarm(world)) return false;
+        if (!Land.IsOpen(TileGrid.CellAt(world))) return false;
         var spot = PastureSpot(world);
         float fence = Mathf.Abs(spot.x) + Mathf.Abs(spot.y);
         if (fence > PastureInside && fence < 1.2f) return false;
@@ -410,14 +476,11 @@ public class Farm : MonoBehaviour
         return true;
     }
 
-    static Vector2 ClampToFarm(Vector2 world) => new Vector2(Mathf.Clamp(world.x, -8.8f, 8.8f), Mathf.Clamp(world.y, -3.9f, 2.6f));
-
     /// 이 자리에서 가장 가까운, 양을 내려놓을 수 있는 자리
     public Vector2 LandingSpot(Vector2 world, Sheep sheep)
     {
-        world = ClampToFarm(world);
         if (IsFree(world, sheep)) return world;
-        for (float r = 0.2f; r < 9f; r += 0.2f)
+        for (float r = 0.2f; r < 24f; r += 0.2f)
             for (int i = 0; i < 24; i++)
             {
                 float a = i * Mathf.PI / 12f;
@@ -463,10 +526,10 @@ public class Farm : MonoBehaviour
         MoveCamera();
     }
 
-    /// 확대한 채로 양을 화면 끝까지 끌고 가면 그쪽으로 화면을 밀어 줌
+    /// 땅이 화면보다 클 때 양이나 건물을 화면 끝까지 끌고 가면 그쪽으로 화면을 밀어 줌
     public void EdgeScroll(Vector2 pixel)
     {
-        if (screen.Zoom <= HomeZoom) return;
+        if (screen.Zoom <= HomeZoom && Land.OpenCount <= 4) return; // 처음 땅은 한 화면에 다 보임
         const float Band = 130f; // UI 단위
         var ui = screen.WorldToUi(screen.ScreenToWorld(pixel));
         float right = screen.Size.x / 2f - Band;
@@ -528,11 +591,11 @@ public class Farm : MonoBehaviour
         MoveCamera();
     }
 
-    /// 확대했을 때는 화면이 좁아진 만큼 더 멀리 옮길 수 있음 (볼 수 있는 땅의 끝은 기본 배율과 같음)
+    /// 확대했을 때는 화면이 좁아진 만큼 더 멀리 옮길 수 있음 (볼 수 있는 땅의 끝은 배율과 상관없이 같음)
     void ClampPan()
     {
         var half = screen.HalfView;
-        var extra = Vector2.Max(new Vector2(9.6f, 5.4f) - half, Vector2.zero); // 가로형 기본 배율에서 보이는 범위가 기준
+        var extra = Vector2.Max(new Vector2(14.5f, 8f) - half, Vector2.zero); // 부지 16곳을 모두 볼 수 있는 범위
         float x = PanMargin + extra.x, y = PanMargin + extra.y;
         pan = new Vector2(Mathf.Clamp(pan.x, -x, x), Mathf.Clamp(pan.y, -y, y));
     }
