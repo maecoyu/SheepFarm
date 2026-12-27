@@ -90,7 +90,7 @@ public class Farm : MonoBehaviour
 
     // ---------------------------------------------------------------- 건설
 
-    public const string NoGold = "골드가 부족해요. 양을 누르거나 밥을 주고 모아 보세요!";
+    public const string NoGold = "골드가 부족해요. 양에게 밥을 주고 동전을 모아 보세요!";
 
     /// 건설 화면에 나오는 상품들. 경작지 + GameConfig의 구조물
     public readonly List<BuildingData> Catalog = new List<BuildingData>();

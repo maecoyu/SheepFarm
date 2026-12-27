@@ -115,7 +115,7 @@ public class SheepPage : Page
 
         var topping = Config.Item(attribute.toppingId);
         Picture("Topping", panel, topping.sprite, Color.white, 36f, 388f, 50f, 50f);
-        Label("Drop", panel, $"{topping.name} {rarity.dropCount}개, 1개 더 나올 확률 {Next(Percent(Book.ExtraDropChance(sheep.level)), Percent(Book.ExtraDropChance(sheep.level + 1)), max)}", 30, TextAnchor.MiddleLeft, 98f, 390f, w - 74f, 44f);
+        Label("Drop", panel, $"털 때마다 {topping.name} {rarity.dropCount}개, +1개 확률 {Next(Percent(Book.ExtraDropChance(sheep.level)), Percent(Book.ExtraDropChance(sheep.level + 1)), max)}", 30, TextAnchor.MiddleLeft, 98f, 390f, w - 74f, 44f);
         Picture("Coin", panel, "coin", Color.white, 36f, 446f, 50f, 50f);
         Label("Wool", panel, $"털 골드 보너스 {Next("+" + Percent(Book.WoolBonus(sheep.level)), "+" + Percent(Book.WoolBonus(sheep.level + 1)), max)}", 30, TextAnchor.MiddleLeft, 98f, 448f, w - 74f, 44f);
 

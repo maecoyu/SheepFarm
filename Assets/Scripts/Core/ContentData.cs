@@ -13,7 +13,7 @@ public enum Rarity { Normal, Rare, Epic }
 /// 고유 능력의 종류
 public enum SkillKind { TimeReduce, YieldUp }
 
-/// 속성 하나: 이름, 색, 양을 눌렀을 때 떨어지는 부산물
+/// 속성 하나: 이름, 색, 양이 몸을 털 때 떨어지는 부산물
 [Serializable]
 public class AttributeData
 {
@@ -35,7 +35,7 @@ public class RarityData
     public Rarity rarity;
     public string name;
     public Color color;
-    [Tooltip("양을 한 번 눌렀을 때 떨어지는 부산물 개수")]
+    [Tooltip("양이 몸을 한 번 털 때 떨어지는 부산물 개수")]
     public int dropCount;
     [Tooltip("뽑기에서 나올 확률의 비중")]
     public float drawWeight;

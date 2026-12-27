@@ -27,6 +27,7 @@ public class Hud : MonoBehaviour
     UiBar expBar, questBar;
     Image toastPanel, gainPanel, gainIcon;
     Text gainText;
+    readonly List<CanvasGroup> groups = new List<CanvasGroup>();
     readonly List<RectTransform> currency = new List<RectTransform>(); // 골드와 다이아. 세로형에서는 왼쪽으로 조금 옮김
     readonly List<float> currencyX = new List<float>();
     readonly RectTransform[] tabs = new RectTransform[5];
@@ -58,6 +59,7 @@ public class Hud : MonoBehaviour
         BuildTabs();
         BuildToast();
         BuildGain();
+        foreach (var part in new[] { topBar, quest, tabBar }) groups.Add(part.gameObject.AddComponent<CanvasGroup>());
 
         screen.Changed += Layout;
         Layout();
@@ -245,9 +247,11 @@ public class Hud : MonoBehaviour
         toastTime = 2f;
         toastPanel.gameObject.SetActive(true);
         toastPanel.rectTransform.SetAsLastSibling(); // 건설·상점 화면 위에도 보이도록
-        // 큰 창에서는 탭과 내용을 가리지 않도록 맨 위 제목 줄에
-        toastPanel.rectTransform.anchoredPosition = new Vector2(0f, Game.I.PageOpen ? -28f : -TopBarHeight - 40f);
+        PlaceToast();
     }
+
+    /// 큰 창에서는 탭과 내용을 가리지 않도록 맨 위 제목 줄에
+    void PlaceToast() => toastPanel.rectTransform.anchoredPosition = new Vector2(0f, Game.I.PageOpen ? -28f : -TopBarHeight - 40f);
 
     public void ComingSoon(string label) => Toast($"'{label}' 기능은 준비 중이에요!");
 
@@ -265,6 +269,10 @@ public class Hud : MonoBehaviour
 
     void Update()
     {
+        // 공방 화면은 목장이 비치므로 HUD를 숨김
+        float shown = Game.I.WorkshopPage.IsOpen ? 0f : 1f;
+        foreach (var group in groups) group.alpha = shown;
+
         // 골드 숫자가 촤르륵 올라가는 느낌
         shownGold = Mathf.MoveTowards(shownGold, state.Gold, Mathf.Max(30f, (state.Gold - shownGold) * 10f) * Time.deltaTime);
         SetText(goldText, Mathf.RoundToInt(shownGold).ToString("N0"));
@@ -296,6 +304,7 @@ public class Hud : MonoBehaviour
             toastText.color = new Color(1f, 1f, 1f, alpha);
             float enter = Mathf.Clamp01((2f - toastTime) * 6f);
             toastPanel.rectTransform.localScale = Vector3.one * Mathf.LerpUnclamped(0.7f, 1f, Ease.OutBack(enter));
+            PlaceToast(); // 알림이 떠 있는 동안 창이 열리거나 화면이 돌아갈 수 있음
             if (toastTime <= 0f) toastPanel.gameObject.SetActive(false);
         }
     }

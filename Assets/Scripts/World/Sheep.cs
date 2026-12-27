@@ -51,7 +51,6 @@ public class Sheep : MonoBehaviour
     bool Airborne => Held || dropLength > 0f;
 
     public SheepRecord Record { get; private set; }
-    float tapWait;                   // 다시 누를 수 있을 때까지 남은 시간
 
     public void Init(Farm farm, SheepRecord record, Vector2 startSpot)
     {
@@ -84,25 +83,6 @@ public class Sheep : MonoBehaviour
     /// 털 하나의 골드. 레벨이 오를수록 많아짐. 5.5골드라면 5와 6이 반반씩 나와 평균이 맞음
     int GoldPerPuff => Mathf.FloorToInt(Game.I.Config.goldPerPuff * (1f + Game.I.State.Sheep.WoolBonus(Record.level)) + Random.value * 0.999f);
 
-    /// 짧게 눌렀을 때: 솜사탕 털(골드)과 속성 부산물이 함께 나옴
-    public void Tap()
-    {
-        if (Airborne || tapWait > 0f) return;
-        var game = Game.I;
-        tapWait = game.Config.tapCooldown;
-        if (shakeTime < 0f && eatMotion < 0f) jumpTime = JumpClip;
-
-        var from = (Vector2)transform.position + new Vector2(0f, 1.2f);
-        game.Sfx.Play(Sfx.Clip.Poof, 1.2f, 0.35f);
-        for (int i = 0; i < game.Config.puffsPerTap; i++)
-            game.Fx.PuffToCoin(from + new Vector2(Random.Range(-0.6f, 0.6f), 0f), GoldPerPuff, i * 0.06f);
-
-        var item = game.Config.Item(game.Config.AttributeOf(Record.attribute).toppingId);
-        int count = game.State.Sheep.RollDrops(Record);
-        game.State.Items.Add(item.id, count);
-        game.Fx.ItemFly(item.sprite, item.name, count, from, 0.05f);
-    }
-
     /// 먹이가 날아오기 시작했음을 알림 (다른 밭의 먹이가 한 마리에게 몰리지 않도록)
     public void Reserve(float food) => incoming += food;
 
@@ -124,7 +104,6 @@ public class Sheep : MonoBehaviour
     {
         eatTime += Time.deltaTime;
         landTime += Time.deltaTime;
-        tapWait -= Time.deltaTime;
         walking = false;
 
         if (Held) UpdateHeld();
@@ -304,7 +283,7 @@ public class Sheep : MonoBehaviour
         waitTime = Random.Range(0.3f, 1f);
     }
 
-    /// 털기 클립에서 뿅 뛰는 순간 불림
+    /// 털기 클립에서 뿅 뛰는 순간 불림. 털은 골드가 되고, 함께 나온 부산물은 인벤토리로
     void ReleaseWool()
     {
         if (released || shakeTime < 0f) return;
@@ -312,8 +291,14 @@ public class Sheep : MonoBehaviour
         Fullness = Mathf.Max(0f, Fullness - Full);
         var config = Game.I.Config;
         Game.I.Sfx.Play(Sfx.Clip.Poof);
+        var from = (Vector2)transform.position + new Vector2(0f, 1.2f);
         for (int i = 0; i < config.puffsPerShake; i++)
-            Game.I.Fx.PuffToCoin((Vector2)transform.position + new Vector2(Random.Range(-0.6f, 0.6f), 1.2f), GoldPerPuff, i * 0.06f);
+            Game.I.Fx.PuffToCoin(from + new Vector2(Random.Range(-0.6f, 0.6f), 0f), GoldPerPuff, i * 0.06f);
+
+        var item = config.Item(config.AttributeOf(Record.attribute).toppingId);
+        int count = Game.I.State.Sheep.RollDrops(Record);
+        Game.I.State.Items.Add(item.id, count);
+        Game.I.Fx.ItemFly(item.sprite, item.name, count, from, 0.1f);
     }
 
     void Draw()

@@ -127,12 +127,6 @@ public class GameConfig : ScriptableObject
     [Tooltip("레벨마다 털 골드가 얼마나 늘어나는지 (0.1 = 10%)")]
     public float woolBonusPerLevel = 0.1f;
 
-    [Header("양을 눌렀을 때")]
-    [Tooltip("한 번 누르면 나오는 솜사탕(동전) 개수")]
-    public int puffsPerTap = 2;
-    [Tooltip("같은 양을 다시 누를 수 있게 되기까지의 시간(초)")]
-    public float tapCooldown = 1f;
-
     [Header("양")]
     [Tooltip("양이 걸어 다니는 속도")]
     public float sheepSpeed = 0.9f;

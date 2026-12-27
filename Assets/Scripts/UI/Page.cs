@@ -82,11 +82,36 @@ public abstract class Page : MonoBehaviour
         text.text = title;
         Ui.Place(text.rectTransform, TopLeft, new Vector2(0f, 0.5f), new Vector2(140f, y), new Vector2(600f, 70f));
 
+        BuildTopRight();
+    }
+
+    /// 오른쪽 위의 골드·다이아·닫기
+    protected void BuildTopRight()
+    {
         goldText = Currency("Gold", "coin", -690f, 270f);
         crystalText = Currency("Crystal", "crystal", -370f, 210f);
         var close = Ui.Image("Close", root, "icon_close", Color.white);
-        Ui.Place(close.rectTransform, TopRight, Ui.Center, new Vector2(-74f, y), new Vector2(92f, 92f));
+        Ui.Place(close.rectTransform, TopRight, Ui.Center, new Vector2(-74f, -HeaderHeight / 2f), new Vector2(92f, 92f));
         Ui.Clickable(close, Close);
+    }
+
+    /// 뒤의 목장이 어둡게 비치는 전체 화면
+    protected void BuildDim(float alpha)
+    {
+        var dim = Ui.Image("Dim", root, "white", new Color(0.13f, 0.1f, 0.08f, alpha));
+        dim.raycastTarget = true; // 뒤의 목장이 눌리지 않게
+        float bleed = Application.isMobilePlatform ? 300f : 0f;
+        Stretch(dim.rectTransform, -bleed, -bleed, -bleed, -bleed);
+    }
+
+    /// 어두운 바탕에서도 잘 보이는 흰 글자
+    protected static Text White(Text text)
+    {
+        text.color = Color.white;
+        var line = text.gameObject.AddComponent<Outline>();
+        line.effectColor = Art.Outline;
+        line.effectDistance = new Vector2(2.5f, -2.5f);
+        return text;
     }
 
     /// 뒤를 어둡게 하고 가운데에 창을 띄움. 화면보다 크면 화면에 맞춰 줄임
