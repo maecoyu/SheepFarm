@@ -8,7 +8,7 @@ using UnityEngine.InputSystem.Controls;
 /// - 빈 땅에서 시작한 드래그: 카메라 이동
 /// - 양을 길게 누르기: 집어 올림. 그대로 끌고 가서 손을 떼면 내려놓음
 /// - 두 손가락을 벌리거나 오므리기 / 마우스 휠: 확대/축소 (두 손가락을 같이 움직이면 카메라 이동)
-/// - 건설 모드: 빈 칸 터치·카드 끌기로 경작지 놓기, 밭을 끌어 옮기기
+/// - 배치 화면: 칸을 누르거나 끌어서 놓을 자리 고르기, 이미 놓인 것을 끌어 옮기기
 /// - 짧게 터치: 빈 밭 → 씨앗 선택, 자라는 밭 → 정보창
 [DefaultExecutionOrder(-50)] // 입력을 가장 먼저 처리해 같은 프레임에 화면에 반영
 public class PointerController : MonoBehaviour
@@ -21,7 +21,8 @@ public class PointerController : MonoBehaviour
     CropData seed;
     Sheep pressed; // 누르고 있는 양. 손가락이 움직이지 않은 채 시간이 지나면 집어 올림
     Sheep carried;
-    Field moving; // 건설 모드에서 옮기는 밭. 없으면 새 경작지를 끌고 있는 것
+    Placeable moving; // 배치 화면에서 옮기는 것. 없으면 새로 놓을 상품을 끌고 있는 것
+    Vector2 grab;     // 누른 곳에서 그 칸의 가운데까지. 지붕을 잡아도 튀지 않도록
 
     // 두 번째 손가락이 닿을 수 있으니, 첫 손가락이 닿자마자 수확·심기를 하지 않고 잠깐 기다림
     const float PinchGrace = 0.08f;
@@ -130,15 +131,9 @@ public class PointerController : MonoBehaviour
         drag = Drag.None;
         pressed = null;
 
-        if (!game.Shop.IsOpen && game.Seeds.IsOpen && (seed = game.Seeds.CropAt(pixel)) != null)
+        if (game.Seeds.IsOpen && (seed = game.Seeds.CropAt(pixel)) != null)
         {
             drag = Drag.Seed;
-            return;
-        }
-        moving = null;
-        if (game.Farm.Building && game.Build.OnCard(pixel))
-        {
-            drag = Drag.Build;
             return;
         }
         if (game.UiBlocks(pixel)) return;
@@ -149,8 +144,10 @@ public class PointerController : MonoBehaviour
 
         if (game.Farm.Building)
         {
-            moving = game.Farm.FieldAt(world);
-            drag = moving != null ? Drag.Build : Drag.Pan;
+            bool onGhost = game.Farm.OnGhost(world);
+            moving = onGhost ? null : game.Farm.ItemAt(world);
+            drag = onGhost || moving != null ? Drag.Build : Drag.Pan;
+            grab = (moving != null ? TileGrid.Center(moving.Cell) : game.Farm.GhostCenter) - world;
         }
         else if (game.Seeds.IsOpen) drag = game.Farm.FieldAt(world) != null ? Drag.Paint : Drag.Pan;
         else
@@ -190,7 +187,9 @@ public class PointerController : MonoBehaviour
             case Drag.Build:
                 if (!moved) break;
                 game.Farm.EdgeScroll(pixel);
-                game.Farm.ShowCursor(game.Screen.ScreenToWorld(pixel), moving);
+                var target = game.Screen.ScreenToWorld(pixel) + grab;
+                if (moving != null) game.Farm.DragItem(moving, target);
+                else if (!game.UiBlocks(pixel)) game.Farm.MoveGhost(target);
                 break;
             case Drag.Harvest:
                 Sweep(a, b, field => { if (field.Ready) { field.Harvest(); acted = true; } });
@@ -237,12 +236,9 @@ public class PointerController : MonoBehaviour
     void EndBuild()
     {
         var farm = Game.I.Farm;
-        if (!moved) return;
-        var world = Game.I.Screen.ScreenToWorld(lastPixel);
-        bool overUi = Game.I.UiBlocks(lastPixel);
-        if (moving != null) farm.MoveField(moving, overUi ? TileGrid.Center(moving.Cell) : world);
-        else if (overUi) farm.HideCursor(); // 카드를 도로 갖다 놓으면 취소
-        else farm.PlaceField(world);
+        if (!moved || moving == null) return;
+        // UI 위에서 손을 떼면 제자리로
+        farm.MoveItem(moving, Game.I.UiBlocks(lastPixel) ? TileGrid.Center(moving.Cell) : Game.I.Screen.ScreenToWorld(lastPixel) + grab);
         moving = null;
     }
 
@@ -253,7 +249,7 @@ public class PointerController : MonoBehaviour
 
         if (game.Farm.Building)
         {
-            game.Farm.PlaceField(world);
+            game.Farm.MoveGhost(world);
             return;
         }
         if (field == null) { game.Seeds.Close(); return; }

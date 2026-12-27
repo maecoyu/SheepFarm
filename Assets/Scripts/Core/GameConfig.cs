@@ -23,6 +23,15 @@ public class GameConfig : ScriptableObject
     [Tooltip("처음 시작할 때 가진 골드. 첫 번째 땅 가격보다 크거나 같아야 합니다")]
     public int startGold = 100;
 
+    [Header("구조물 (건설 화면에 이 순서대로 나옵니다. 지금은 모두 장식)")]
+    public BuildingData[] structures =
+    {
+        new BuildingData("솜사탕 나무", "tree", BuildCategory.Structure, 80, 10),
+        new BuildingData("막대사탕", "lollipop", BuildCategory.Structure, 60, 10),
+        new BuildingData("간식 가판대", "stall", BuildCategory.Structure, 300, 3),
+        new BuildingData("헛간", "barn", BuildCategory.Structure, 500, 2),
+    };
+
     [Header("양")]
     [Tooltip("양이 걸어 다니는 속도")]
     public float sheepSpeed = 0.9f;
@@ -72,6 +81,35 @@ public class GameConfig : ScriptableObject
     public float balloonCrossSeconds = 10f;
     [Tooltip("열기구를 터치했을 때 받는 골드")]
     public int balloonGold = 50;
+}
+
+/// 건설 화면의 탭
+public enum BuildCategory { Farm, Structure }
+
+[Serializable]
+public class BuildingData
+{
+    [Tooltip("화면에 보이는 이름")]
+    public string name;
+    [Tooltip("Assets/Resources/Art 폴더의 그림 파일 이름")]
+    public string sprite;
+    [Tooltip("건설 화면의 어느 탭에 나오는지 (Farm = 농사, Structure = 구조물)")]
+    public BuildCategory category;
+    [Tooltip("하나를 짓는 데 드는 골드")]
+    public int price;
+    [Tooltip("최대 몇 개까지 지을 수 있는지 (처음부터 놓여 있는 것도 포함)")]
+    public int maxCount;
+
+    public BuildingData() { }
+
+    public BuildingData(string name, string sprite, BuildCategory category, int price, int maxCount)
+    {
+        this.name = name;
+        this.sprite = sprite;
+        this.category = category;
+        this.price = price;
+        this.maxCount = maxCount;
+    }
 }
 
 [Serializable]

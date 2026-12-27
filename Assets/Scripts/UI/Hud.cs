@@ -22,7 +22,7 @@ public class Hud : MonoBehaviour
     UiBar expBar, questBar;
     Image toastPanel;
     readonly RectTransform[] tabs = new RectTransform[5];
-    public const int HomeTab = 2, BuildTab = 4;
+    public const int HomeTab = 2;
 
     float shownGold, goldPop, crystalPop, toastTime;
 
@@ -186,12 +186,19 @@ public class Hud : MonoBehaviour
             tabs[i].GetComponent<Image>().color = i == index ? new Color(1f, 0.8f, 0.86f) : new Color(1f, 1f, 1f, 0f);
     }
 
+    /// 배치 화면에서는 퀘스트와 탭을 숨기고 그 자리에 설치 띠를 보여 줌
+    public void ShowBottom(bool show)
+    {
+        quest.gameObject.SetActive(show);
+        tabBar.gameObject.SetActive(show);
+    }
+
     void OnTab(int index)
     {
         string[] names = { "상점", "도감", "목장", "강화/연구", "건설/배치" };
         if (index == 0) Game.I.Shop.Open();
-        else if (index == HomeTab) { Game.I.Farm.StopBuild(); Game.I.Farm.Recenter(); }
-        else if (index == BuildTab) { if (Game.I.Farm.Building) Game.I.Farm.StopBuild(); else Game.I.Farm.StartBuild(); }
+        else if (index == HomeTab) Game.I.Farm.Recenter();
+        else if (index == 4) Game.I.BuildShop.Open();
         else ComingSoon(names[index]);
     }
 
@@ -200,8 +207,9 @@ public class Hud : MonoBehaviour
         toastText.text = message;
         toastTime = 2f;
         toastPanel.gameObject.SetActive(true);
-        // 건설 띠를 가리지 않도록 그 아래에
-        toastPanel.rectTransform.anchoredPosition = new Vector2(0f, -TopBarHeight - (Game.I.Farm.Building ? 200f : 40f));
+        toastPanel.rectTransform.SetAsLastSibling(); // 건설·상점 화면 위에도 보이도록
+        // 건설 화면에서는 위쪽 탭을 가리지 않도록 조금 아래에
+        toastPanel.rectTransform.anchoredPosition = new Vector2(0f, Game.I.BuildShop.IsOpen ? -250f : -TopBarHeight - 40f);
     }
 
     public void ComingSoon(string label) => Toast($"'{label}' 기능은 준비 중이에요!");

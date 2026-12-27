@@ -4,12 +4,11 @@ using UnityEngine;
 public enum FieldState { Empty, Growing }
 
 /// 경작지 1칸. 건설 모드에서 놓기 → 심기 → 자람 → 수확. 다 자란 작물은 시들지 않고 기다립니다.
-public class Field : MonoBehaviour
+public class Field : Placeable
 {
     static readonly Vector2[] Spots = { new Vector2(-0.03f, 0.85f), new Vector2(-1.0f, 0.2f), new Vector2(0.98f, 0.22f), new Vector2(0f, -0.42f) } /* 흙더미 네 개의 위치 */;
 
     public FieldState State { get; private set; } = FieldState.Empty;
-    public Vector2Int Cell { get; private set; }
     public CropData Crop { get; private set; }
     public float Growth => Crop == null ? 0f : Mathf.Clamp01(grown / Mathf.Max(0.1f, Crop.growSeconds));
     public float SecondsLeft => Crop == null ? 0f : Mathf.Max(0f, Crop.growSeconds - grown);
@@ -23,8 +22,9 @@ public class Field : MonoBehaviour
     readonly SpriteRenderer[] plants = new SpriteRenderer[4];
     WorldBar bar;
 
-    public void Init(Vector2Int cell)
+    public void Init(BuildingData data, Vector2Int cell)
     {
+        Data = data;
         ground = Farm.NewSprite("Ground", transform, "field_soil", 0);
         glow = Farm.NewSprite("Glow", transform, "field_glow", 0);
         // 땅 그림은 1칸 규격(512px = 2.56)대로 그려져 있으므로 밭의 배율을 되돌려 원래 크기로
@@ -46,14 +46,7 @@ public class Field : MonoBehaviour
 
     // ---------------------------------------------------------------- 상태 바꾸기
 
-    public void MoveTo(Vector2Int cell)
-    {
-        Cell = cell;
-        ShowAt(cell);
-    }
-
-    /// 옮기는 동안 잠깐 다른 칸에 보여 줌 (자리는 아직 바뀌지 않음)
-    public void ShowAt(Vector2Int cell)
+    public override void ShowAt(Vector2Int cell)
     {
         transform.localPosition = TileGrid.Center(cell);
         int depth = (cell.x + cell.y) * 2; // 클수록 화면 앞쪽(아래)이라 나중에 그려짐
@@ -63,12 +56,10 @@ public class Field : MonoBehaviour
         markerIcon.sortingOrder = 2001 + depth;
     }
 
-    /// 땅에 놓인 순간의 연출
-    public void Placed()
+    public override void Placed()
     {
+        base.Placed();
         popTime = 0f;
-        Game.I.Fx.Sparkles(transform.position, 14, 150f);
-        Game.I.Sfx.Play(Sfx.Clip.Poof, 0.8f);
     }
 
     /// 작물을 심거나 바꿈. 다 자란 작물이 있으면 버리지 않고 먼저 수확합니다.

@@ -13,6 +13,7 @@ public class Game : MonoBehaviour
     public FxLayer Fx { get; private set; }
     public Sfx Sfx { get; private set; }
     public ShopPanel Shop { get; private set; }
+    public BuildShop BuildShop { get; private set; }
     public SeedTray Seeds { get; private set; }
     public FieldInfo Info { get; private set; }
     public BuildBar Build { get; private set; }
@@ -54,6 +55,8 @@ public class Game : MonoBehaviour
         Build.Init();
         Shop = gameObject.AddComponent<ShopPanel>();
         Shop.Init();
+        BuildShop = gameObject.AddComponent<BuildShop>();
+        BuildShop.Init();
         gameObject.AddComponent<PointerController>();
         Hud.SelectTab(Hud.HomeTab);
 
@@ -72,7 +75,7 @@ public class Game : MonoBehaviour
 
     /// 이 화면 좌표가 UI 위인지 (UI를 누를 때 뒤의 밭이 같이 반응하지 않도록)
     public bool UiBlocks(Vector2 pixel)
-        => Shop.IsOpen || Hud.Blocks(pixel) || Seeds.Over(pixel) || Info.Over(pixel) || Build.Over(pixel);
+        => Shop.IsOpen || BuildShop.IsOpen || Hud.Blocks(pixel) || Seeds.Over(pixel) || Info.Over(pixel) || Build.Over(pixel);
 
     /// 가이드 퀘스트 배너를 눌렀을 때
     public void OnQuestTapped()
@@ -96,10 +99,9 @@ public class Game : MonoBehaviour
         switch (kind)
         {
             case QuestKind.Build:
-                if (!Farm.Building) Farm.StartBuild();
+                BuildShop.Open();
                 break;
             case QuestKind.Plant:
-                Farm.StopBuild();
                 Farm.Recenter();
                 var empty = Farm.Fields.Find(f => f.State == FieldState.Empty);
                 if (empty != null) Seeds.OpenPlant(empty);
