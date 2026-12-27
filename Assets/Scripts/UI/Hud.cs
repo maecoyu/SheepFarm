@@ -33,7 +33,8 @@ public class Hud : MonoBehaviour
     readonly RectTransform[] tabs = new RectTransform[5];
     public const int HomeTab = 2;
 
-    float shownGold, goldPop, crystalPop, bagPop, toastTime, gainTime;
+    const float SpendSeconds = 0.6f; // 골드를 쓴 뒤 숫자가 다 내려가기까지
+    float shownGold, goldTarget, spendSpeed, goldPop, crystalPop, bagPop, toastTime, gainTime;
 
     static readonly Color QuestIdle = new Color(1f, 0.97f, 0.9f);
     static readonly Color QuestDone = new Color(0.62f, 0.9f, 0.5f);
@@ -45,7 +46,7 @@ public class Hud : MonoBehaviour
     {
         screen = Game.I.Screen;
         state = Game.I.State;
-        shownGold = state.Gold;
+        shownGold = goldTarget = state.Gold;
 
         if (EventSystem.current == null)
         {
@@ -238,7 +239,7 @@ public class Hud : MonoBehaviour
         else if (index == 1) Game.I.SheepPage.Open();
         else if (index == HomeTab) Game.I.Farm.Recenter();
         else if (index == 4) Game.I.BuildShop.Open();
-        else ComingSoon("강화/연구");
+        else Game.I.TreePage.Open();
     }
 
     public void Toast(string message)
@@ -274,7 +275,14 @@ public class Hud : MonoBehaviour
         foreach (var group in groups) group.alpha = shown;
 
         // 골드 숫자가 촤르륵 올라가는 느낌
-        shownGold = Mathf.MoveTowards(shownGold, state.Gold, Mathf.Max(30f, (state.Gold - shownGold) * 10f) * Time.deltaTime);
+        if (goldTarget != state.Gold)
+        {
+            // 얼마를 쓰든 같은 시간 안에 촤르륵 내려가도록 금액에 맞춰 속도를 정함
+            goldTarget = state.Gold;
+            spendSpeed = (shownGold - goldTarget) / SpendSeconds;
+        }
+        float speed = shownGold > goldTarget ? spendSpeed : Mathf.Max(30f, (goldTarget - shownGold) * 10f);
+        shownGold = Mathf.MoveTowards(shownGold, goldTarget, speed * Time.deltaTime);
         SetText(goldText, Mathf.RoundToInt(shownGold).ToString("N0"));
         SetText(crystalText, state.Crystal.ToString("N0"));
         SetText(levelText, state.Level.ToString());

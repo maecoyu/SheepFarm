@@ -153,6 +153,51 @@ public class LandCost
     public LandCost(int gold, float seconds, params ItemCount[] items) { this.gold = gold; this.seconds = seconds; this.items = items; }
 }
 
+/// 구름솜 나무의 한 단계. 비용은 이 단계로 자라는 데 드는 것
+[Serializable]
+public class TreeStage
+{
+    public string name;
+    [Tooltip("목장에 한꺼번에 풀어놓을 수 있는 양의 수")]
+    public int flock;
+    [Tooltip("안개가 걷혀 넓힐 수 있는 땅의 수 (처음부터 센 합계. 모두 12곳)")]
+    public int lots;
+    [Tooltip("같은 공방을 몇 개까지 지을 수 있는지")]
+    public int workshopMax;
+    [Tooltip("공방을 몇 레벨까지 올릴 수 있는지")]
+    public int workshopLevel;
+    [Tooltip("이 단계로 자라는 데 필요한 디저트 도감의 별 합계 (쓰이지는 않음)")]
+    public int stars;
+    public int gold;
+    public ItemCount[] items = { };
+    [Tooltip("자라는 데 걸리는 시간(초)")]
+    public float seconds;
+    [Tooltip("다 자라면 받는 양 뽑기권")]
+    public int tickets;
+
+    public TreeStage() { }
+    public TreeStage(string name, int flock, int lots, int workshopMax, int workshopLevel, int stars, int gold, float seconds, int tickets, params ItemCount[] items)
+    {
+        this.name = name; this.flock = flock; this.lots = lots; this.workshopMax = workshopMax; this.workshopLevel = workshopLevel;
+        this.stars = stars; this.gold = gold; this.seconds = seconds; this.tickets = tickets; this.items = items;
+    }
+}
+
+/// 디저트 도감의 별 하나
+[Serializable]
+public class DessertStar
+{
+    [Tooltip("지금까지 납품한 개수가 이만큼 되면 별을 받음")]
+    public int delivered;
+    [Tooltip("이 별부터의 판매가 배율 (1.5 = 1.5배)")]
+    public float price;
+    [Tooltip("별을 받을 때 주는 크리스탈")]
+    public int crystals;
+
+    public DessertStar() { }
+    public DessertStar(int delivered, float price, int crystals) { this.delivered = delivered; this.price = price; this.crystals = crystals; }
+}
+
 /// 처음부터 가지고 있는 양
 [Serializable]
 public class StartSheep

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// 부지 한 곳의 모습: 바닥, 숲, 확장 중에 두르는 울타리
+/// 부지 한 곳의 모습: 바닥, 숲, 안개, 확장 중에 두르는 울타리
 public class LotView : MonoBehaviour
 {
     static readonly Color Grass = new Color32(0xC6, 0xD9, 0x77, 0xFF);
@@ -16,7 +16,9 @@ public class LotView : MonoBehaviour
 
     SpriteRenderer ground, rope;
     readonly List<SpriteRenderer> plants = new List<SpriteRenderer>();
-    float openTime = 99f, nextDust;
+    readonly List<SpriteRenderer> fog = new List<SpriteRenderer>();
+    readonly List<Vector3> fogSpots = new List<Vector3>();
+    float openTime = 99f, nextDust, clearTime;
 
     public void Init(Lot lot)
     {
@@ -36,7 +38,44 @@ public class LotView : MonoBehaviour
                 var spot = TileGrid.Center(lot.CenterCell + new Vector2Int(x, y));
                 plants.Add(Plant(transform, spot, back && Random.value < 0.75f ? Low[Random.Range(0, Low.Length)] : "wild_pine"));
             }
+        if (lot.State == LotState.Fog)
+            for (int x = -1; x <= 1; x++)
+            for (int y = -1; y <= 1; y++)
+            {
+                // 옆 땅으로 넘치지 않게 안쪽으로 모음
+                var spot = Vector2.Lerp(Center, TileGrid.Center(lot.CenterCell + new Vector2Int(x, y)), 0.88f);
+                fog.Add(Fog(transform, spot, 1f));
+                fogSpots.Add(fog[fog.Count - 1].transform.localPosition);
+            }
         Refresh();
+    }
+
+    /// 안개 한 덩이. spot은 월드 좌표
+    public static SpriteRenderer Fog(Transform parent, Vector2 spot, float scale)
+    {
+        var puff = Farm.NewSprite("Fog", parent, "fog", Farm.OrderFor(spot.y - 0.75f)); // 같은 줄의 나무보다 앞에
+        puff.transform.position = spot + new Vector2(Random.Range(-0.2f, 0.2f), 0.35f);
+        puff.transform.localScale = new Vector3(scale, scale * 1.15f, 1f) * Random.Range(0.95f, 1.15f);
+        puff.flipX = Random.value < 0.5f;
+        puff.color = new Color(1f, 1f, 1f, 0.93f);
+        return puff;
+    }
+
+    /// 안개가 천천히 흔들리다가, 나무가 자라면 바깥으로 흩어짐
+    void UpdateFog()
+    {
+        if (fog.Count == 0) return;
+        if (Lot.State != LotState.Fog) clearTime += Time.deltaTime;
+        float gone = Mathf.Clamp01(clearTime / 1.6f);
+        for (int i = 0; i < fog.Count; i++)
+        {
+            var away = (Vector2)fogSpots[i] * (gone * 0.8f) + new Vector2(0f, gone * 1.2f);
+            fog[i].transform.localPosition = fogSpots[i] + (Vector3)away + new Vector3(Mathf.Sin(Time.time * 0.5f + i * 1.7f) * 0.14f, 0f, 0f);
+            fog[i].color = new Color(1f, 1f, 1f, 0.93f * (1f - gone));
+        }
+        if (gone < 1f) return;
+        foreach (var puff in fog) Destroy(puff.gameObject);
+        fog.Clear();
     }
 
     /// 숲의 나무·바위 하나. spot은 월드 좌표
@@ -75,6 +114,7 @@ public class LotView : MonoBehaviour
     void Update()
     {
         ShowGround();
+        UpdateFog();
         if (Lot.State == LotState.Expanding)
         {
             // 나무를 베는 듯 흔들리고 먼지가 남

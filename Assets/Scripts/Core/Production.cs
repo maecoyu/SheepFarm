@@ -22,6 +22,12 @@ public class Production
     public Job Current => Queue.Find(j => !j.done);
     public bool HasFinished => Queue.Exists(j => j.done);
     public int Slots => config.queueSlots;
+    public int Level { get; private set; } = 1;
+    /// 지금 나무 단계에서 올릴 수 있는 최고 레벨
+    public int MaxLevel => state.Tree.Now.workshopLevel;
+    public int UpgradeGold => Building.price * Level;
+    /// 레벨로 줄어든 제작 시간 (0.04 = 4%)
+    public float TimeBonus => config.workshopTimePerLevel * (Level - 1);
 
     readonly GameConfig config;
     readonly GameState state;
@@ -43,8 +49,17 @@ public class Production
         return skill.kind == kind && skill.recipeId == recipe.id ? state.Sheep.SkillPercent(worker) / 100f : 0f;
     }
 
-    /// 담당 양의 능력까지 계산한 제작 시간(초)
-    public float Seconds(RecipeData recipe) => Mathf.Max(0.5f, recipe.seconds * (1f - Effect(recipe, SkillKind.TimeReduce)));
+    /// 레벨을 하나 올림. 할 수 없으면 이유를, 성공하면 null을 돌려줌
+    public string TryUpgrade()
+    {
+        if (Level >= MaxLevel) return state.Tree.Next == null ? "이미 최고 레벨이에요!" : "구름솜 나무를 키우면 레벨을 더 올릴 수 있어요!";
+        if (!state.TrySpend(UpgradeGold)) return "골드가 부족해요!";
+        Level++;
+        return null;
+    }
+
+    /// 공방 레벨과 담당 양의 능력까지 계산한 제작 시간(초)
+    public float Seconds(RecipeData recipe) => Mathf.Max(0.5f, recipe.seconds * (1f - Effect(recipe, SkillKind.TimeReduce)) * (1f - TimeBonus));
 
     /// 평균 완성 개수. 1.2개면 1개 + 20% 확률로 1개 더
     public float AverageCount(RecipeData recipe) => recipe.outputCount * (1f + Effect(recipe, SkillKind.YieldUp));

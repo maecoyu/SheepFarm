@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// Locked: 숲으로 덮인 땅 / Expanding: 확장 중 / Ready: 다 됐고 눌러서 받기만 하면 됨 / Open: 쓸 수 있는 땅
-public enum LotState { Locked, Expanding, Ready, Open }
+/// Fog: 안개에 가려 아직 넓힐 수 없는 땅 / Locked: 숲으로 덮인 땅 / Expanding: 확장 중 / Ready: 다 됐고 눌러서 받기만 하면 됨 / Open: 쓸 수 있는 땅
+public enum LotState { Fog, Locked, Expanding, Ready, Open }
 
 /// 부지 한 곳 (3×3칸)
 public class Lot
@@ -22,28 +22,53 @@ public class Lot
 
 /// 땅 확장 규칙. 화면은 전혀 모릅니다.
 /// 목장은 부지 4×4 = 16곳이고, 가운데 4곳은 처음부터 열려 있습니다.
+/// 나머지 12곳은 안개에 덮여 있다가 구름솜 나무가 자랄 때마다 가까운 곳부터 걷힙니다.
 public class LandBook
 {
     public const int LotSize = 3, Count = 4;
     public static readonly Vector2Int FirstCenter = new Vector2Int(-5, -4);
+
+    // 안개가 걷히는 순서: 오른쪽 → 왼쪽 → 위 → 아래, 네 귀퉁이는 나중에
+    static readonly Vector2Int[] FogOrder =
+    {
+        new Vector2Int(2, 0), new Vector2Int(3, 1), new Vector2Int(1, 3), new Vector2Int(0, 2), new Vector2Int(1, 0), new Vector2Int(0, 1),
+        new Vector2Int(3, 2), new Vector2Int(2, 3), new Vector2Int(3, 0), new Vector2Int(0, 3), new Vector2Int(0, 0), new Vector2Int(3, 3),
+    };
 
     public readonly List<Lot> Lots = new List<Lot>();
     /// 부지의 상태가 바뀌었을 때
     public event Action<Lot> Changed;
 
     readonly GameConfig config;
+    readonly TreeBook tree;
     int expanded; // 지금까지 시작한 확장 횟수. 비용이 순서대로 비싸짐
 
-    public LandBook(GameConfig config)
+    public LandBook(GameConfig config, TreeBook tree)
     {
+        this.tree = tree;
         this.config = config;
         for (int x = 0; x < Count; x++)
         for (int y = 0; y < Count; y++)
         {
             bool start = (x == 1 || x == 2) && (y == 1 || y == 2);
-            Lots.Add(new Lot(new Vector2Int(x, y), start ? LotState.Open : LotState.Locked));
+            Lots.Add(new Lot(new Vector2Int(x, y), start ? LotState.Open : LotState.Fog));
+        }
+        ClearFog();
+        tree.Grown += ClearFog;
+    }
+
+    void ClearFog()
+    {
+        for (int i = 0; i < Mathf.Min(tree.Now.lots, FogOrder.Length); i++)
+        {
+            var lot = Lots.Find(l => l.Index == FogOrder[i]);
+            if (lot.State == LotState.Fog) Set(lot, LotState.Locked);
         }
     }
+
+    /// 나무가 몇 단계가 되면 이 땅의 안개가 걷히는지
+    public int FogStage(Lot lot)
+        => Array.FindIndex(config.treeStages, s => s.lots > Array.IndexOf(FogOrder, lot.Index)) + 1;
 
     public int OpenCount => Lots.FindAll(l => l.State == LotState.Open).Count;
 

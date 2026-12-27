@@ -12,6 +12,9 @@ public static class TileGrid
     public static Vector2 Center(Vector2Int cell)
         => Origin + new Vector2((cell.x - cell.y) * Width / 2f, -(cell.x + cell.y) * Height / 2f);
 
+    /// size×size칸을 차지하는 것의 가운데. cell은 그중 맨 뒤 칸
+    public static Vector2 Center(Vector2Int cell, int size) => Center(cell) - new Vector2(0f, Height / 2f * (size - 1));
+
     public static Vector2Int CellAt(Vector2 world)
     {
         var d = world - Origin;

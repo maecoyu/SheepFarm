@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// 인벤토리 창: 부산물과 디저트의 개수. 디저트를 고르면 팔 수 있습니다.
+/// 인벤토리 창: 부산물과 디저트의 개수. 디저트를 고르면 납품할 수 있습니다.
 public class InventoryPage : Page
 {
     const int Columns = 5;
@@ -12,23 +12,24 @@ public class InventoryPage : Page
         drawnVersion = Game.I.State.Items.Version;
         var window = BuildWindow("인벤토리", new Vector2(1120f, 900f));
         float width = window.sizeDelta.x, y = 104f;
+        Button("디저트 도감", window, new Color(1f, 0.8f, 0.86f), 36, width - 370f, 18f, 280f, 78f, () => Game.I.DessertPage.Open());
         y = Section(window, "부산물", false, y, width);
         y = Section(window, "디저트", true, y, width);
 
-        // 맨 아래: 고른 디저트 팔기
+        // 맨 아래: 고른 디저트 납품하기
         float bottom = window.sizeDelta.y - 142f;
         var bar = Picture("Sell Bar", window, "ui_panel", Color.white, 30f, bottom, width - 60f, 116f);
         if (selected == null)
         {
-            Label("Hint", bar.transform, "디저트를 누르면 골드로 팔 수 있어요", 34, TextAnchor.MiddleCenter, 20f, 32f, width - 100f, 52f);
+            Label("Hint", bar.transform, "디저트를 누르면 납품하고 골드를 받을 수 있어요", 34, TextAnchor.MiddleCenter, 20f, 32f, width - 100f, 52f);
             return;
         }
         int count = Game.I.State.Items.Count(selected.id);
         Picture("Icon", bar.transform, selected.sprite, Color.white, 24f, 16f, 84f, 84f);
         Label("Name", bar.transform, selected.name, 38, TextAnchor.MiddleLeft, 124f, 14f, width - 600f, 50f);
-        Label("Price", bar.transform, $"1개 {selected.sellPrice:N0} 골드", 30, TextAnchor.MiddleLeft, 124f, 62f, width - 600f, 40f);
-        Button("1개 팔기", bar.transform, count > 0 ? Green : Gray, 34, width - 460f, 16f, 180f, 84f, () => Sell(1));
-        Button("모두 팔기", bar.transform, count > 0 ? Active : Gray, 34, width - 270f, 16f, 180f, 84f, () => Sell(count));
+        Label("Price", bar.transform, $"1개 {Game.I.State.Desserts.Price(selected):N0} 골드   도감 별 {Game.I.State.Desserts.Stars(selected.id)}개", 30, TextAnchor.MiddleLeft, 124f, 62f, width - 600f, 40f);
+        Button("1개 납품", bar.transform, count > 0 ? Green : Gray, 34, width - 460f, 16f, 180f, 84f, () => Sell(1));
+        Button("모두 납품", bar.transform, count > 0 ? Active : Gray, 34, width - 270f, 16f, 180f, 84f, () => Sell(count));
     }
 
     float Section(Transform window, string title, bool dessert, float y, float width)
@@ -56,11 +57,7 @@ public class InventoryPage : Page
 
     void Sell(int count)
     {
-        var game = Game.I;
-        int gold = game.State.Sell(selected, count);
-        if (gold == 0) { game.Hud.Toast($"팔 {Korean.With(selected.name, "이", "가")} 없어요!"); return; }
-        game.Sfx.Play(Sfx.Clip.Coin);
-        game.Hud.Toast($"{selected.name} {count}개를 팔아 {gold:N0} 골드를 받았어요!");
+        Game.I.Deliver(selected, count);
         Draw();
     }
 

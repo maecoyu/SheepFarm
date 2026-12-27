@@ -4,7 +4,13 @@ using UnityEngine;
 public abstract class Placeable : MonoBehaviour
 {
     public BuildingData Data { get; protected set; }
+    /// 놓인 칸. 여러 칸을 차지하면 그중 맨 뒤 칸
     public Vector2Int Cell { get; private set; }
+    /// 가로세로 몇 칸을 차지하는지
+    public virtual int Size => 1;
+
+    public bool Covers(Vector2Int cell)
+        => cell.x >= Cell.x && cell.y >= Cell.y && cell.x < Cell.x + Size && cell.y < Cell.y + Size;
 
     public void MoveTo(Vector2Int cell)
     {
@@ -18,7 +24,7 @@ public abstract class Placeable : MonoBehaviour
     /// 땅에 놓인 순간의 연출
     public virtual void Placed()
     {
-        Game.I.Fx.Sparkles(TileGrid.Center(Cell), 14, 150f);
+        Game.I.Fx.Sparkles(TileGrid.Center(Cell, Size), 14 * Size, 150f * Size);
         Game.I.Sfx.Play(Sfx.Clip.Poof, 0.8f);
     }
 }

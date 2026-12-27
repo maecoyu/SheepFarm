@@ -41,17 +41,44 @@ public class GameConfig : ScriptableObject
         new LandCost(12000, 1800f, new ItemCount("berry_tanghulu", 8), new ItemCount("matcha_latte", 8), new ItemCount("soda_bingsu", 8)),
     };
 
+    [Header("구름솜 나무 (첫 줄이 1단계)")]
+    public TreeStage[] treeStages =
+    {
+        new TreeStage("새싹", 3, 0, 1, 2, 0, 0, 0f, 0),
+        new TreeStage("어린나무", 4, 2, 1, 4, 2, 500, 30f, 1, new ItemCount("milk_pudding", 2), new ItemCount("choco_cookie", 2)),
+        new TreeStage("몽글나무", 5, 4, 2, 6, 5, 1500, 120f, 2, new ItemCount("milk_pudding", 3), new ItemCount("berry_tanghulu", 3)),
+        new TreeStage("구름나무", 6, 6, 2, 8, 9, 3500, 300f, 2, new ItemCount("choco_cookie", 5), new ItemCount("matcha_latte", 5)),
+        new TreeStage("무지개나무", 8, 9, 3, 10, 14, 8000, 600f, 3, new ItemCount("berry_tanghulu", 8), new ItemCount("soda_bingsu", 8)),
+        new TreeStage("별빛나무", 10, 12, 3, 12, 20, 15000, 1200f, 5, new ItemCount("matcha_latte", 10), new ItemCount("soda_bingsu", 10)),
+    };
+
+    [Header("디저트 도감 (첫 줄이 별 1개)")]
+    public DessertStar[] dessertStars =
+    {
+        new DessertStar(10, 1.1f, 1),
+        new DessertStar(30, 1.25f, 2),
+        new DessertStar(80, 1.45f, 3),
+        new DessertStar(200, 1.7f, 5),
+        new DessertStar(500, 2f, 10),
+    };
+    [Tooltip("모든 디저트가 별 몇 개가 되면 전체 판매가 보너스를 받는지")]
+    public int dessertBonusStars = 3;
+    [Tooltip("전체 판매가 보너스 (0.05 = 5%)")]
+    public float dessertBonus = 0.05f;
+
     [Header("디저트 공방 (건설 화면의 구조물 탭에 나옵니다)")]
     public BuildingData[] workshops =
     {
-        new BuildingData("밀크 공방", "shop_milk_workshop", BuildCategory.Structure, 300, 1, "milk_workshop", "milk_pudding"),
-        new BuildingData("초코 베이커리", "shop_choco_bakery", BuildCategory.Structure, 500, 1, "choco_bakery", "choco_cookie"),
-        new BuildingData("과일 사탕 가판대", "shop_fruit_stand", BuildCategory.Structure, 800, 1, "fruit_stand", "berry_tanghulu"),
-        new BuildingData("말차 찻집", "shop_tea_house", BuildCategory.Structure, 1200, 1, "tea_house", "matcha_latte"),
-        new BuildingData("소다 빙수 가게", "shop_ice_parlor", BuildCategory.Structure, 1500, 1, "ice_parlor", "soda_bingsu"),
+        new BuildingData("밀크 공방", "shop_milk_workshop", BuildCategory.Structure, 300, 3, "milk_workshop", "milk_pudding"),
+        new BuildingData("초코 베이커리", "shop_choco_bakery", BuildCategory.Structure, 500, 3, "choco_bakery", "choco_cookie"),
+        new BuildingData("과일 사탕 가판대", "shop_fruit_stand", BuildCategory.Structure, 800, 3, "fruit_stand", "berry_tanghulu") { treeStage = 2 },
+        new BuildingData("말차 찻집", "shop_tea_house", BuildCategory.Structure, 1200, 3, "tea_house", "matcha_latte") { treeStage = 3 },
+        new BuildingData("소다 빙수 가게", "shop_ice_parlor", BuildCategory.Structure, 1500, 3, "ice_parlor", "soda_bingsu") { treeStage = 4 },
     };
     [Tooltip("공방 하나에 한꺼번에 걸어 둘 수 있는 개수")]
     [Range(1, 6)] public int queueSlots = 4;
+    [Tooltip("공방 레벨이 1 오를 때마다 줄어드는 제작 시간 (0.04 = 4%)")]
+    [Range(0f, 0.08f)] public float workshopTimePerLevel = 0.04f;
 
     [Header("레시피")]
     public RecipeData[] recipes =
@@ -81,10 +108,20 @@ public class GameConfig : ScriptableObject
     [Header("구조물 (건설 화면에 이 순서대로 나옵니다. 지금은 모두 장식)")]
     public BuildingData[] structures =
     {
-        new BuildingData("솜사탕 나무", "tree", BuildCategory.Structure, 80, 10),
-        new BuildingData("막대사탕", "lollipop", BuildCategory.Structure, 60, 10),
-        new BuildingData("간식 가판대", "stall", BuildCategory.Structure, 300, 3),
-        new BuildingData("헛간", "barn", BuildCategory.Structure, 500, 2),
+        new BuildingData("솜사탕 나무", "tree", BuildCategory.Structure, 80, 0),
+        new BuildingData("막대사탕", "lollipop", BuildCategory.Structure, 60, 0),
+        new BuildingData("간식 가판대", "stall", BuildCategory.Structure, 300, 0),
+        new BuildingData("헛간", "barn", BuildCategory.Structure, 500, 0),
+    };
+
+    [Header("디저트 장식 (도감의 별을 모으면 지을 수 있음)")]
+    public BuildingData[] ornaments =
+    {
+        new BuildingData("우유 푸딩 장식", "decor_milk_pudding", BuildCategory.Structure, 400, 0) { dessertId = "milk_pudding", dessertStars = 3 },
+        new BuildingData("초코 쿠키 장식", "decor_choco_cookie", BuildCategory.Structure, 400, 0) { dessertId = "choco_cookie", dessertStars = 3 },
+        new BuildingData("딸기 탕후루 장식", "decor_berry_tanghulu", BuildCategory.Structure, 400, 0) { dessertId = "berry_tanghulu", dessertStars = 3 },
+        new BuildingData("말차 라떼 장식", "decor_matcha_latte", BuildCategory.Structure, 400, 0) { dessertId = "matcha_latte", dessertStars = 3 },
+        new BuildingData("소다 빙수 장식", "decor_soda_bingsu", BuildCategory.Structure, 400, 0) { dessertId = "soda_bingsu", dessertStars = 3 },
     };
 
     [Header("양 목록")]
@@ -221,11 +258,16 @@ public class BuildingData
     public BuildCategory category;
     [Tooltip("하나를 짓는 데 드는 골드")]
     public int price;
-    [Tooltip("최대 몇 개까지 지을 수 있는지 (처음부터 놓여 있는 것도 포함)")]
+    [Tooltip("최대 몇 개까지 지을 수 있는지. 0이면 제한 없음. 공방은 구름솜 나무의 단계에 따라 더 적을 수 있음")]
     public int maxCount;
     [Tooltip("공방일 때만: 고유한 id와, 만들 수 있는 레시피의 id 목록")]
     public string id;
     public string[] recipes;
+    [Tooltip("구름솜 나무가 이 단계가 되면 지을 수 있음")]
+    public int treeStage;
+    [Tooltip("디저트 도감에서 이 디저트의 별이 dessertStars개가 되면 지을 수 있음. 비워 두면 조건 없음")]
+    public string dessertId;
+    public int dessertStars;
 
     public bool IsWorkshop => recipes != null && recipes.Length > 0;
 

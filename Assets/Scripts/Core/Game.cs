@@ -18,6 +18,8 @@ public class Game : MonoBehaviour
     public SheepPage SheepPage { get; private set; }
     public WorkshopPage WorkshopPage { get; private set; }
     public InventoryPage InventoryPage { get; private set; }
+    public TreePage TreePage { get; private set; }
+    public DessertPage DessertPage { get; private set; }
     readonly List<Page> pages = new List<Page>();
     public bool PageOpen => pages.Exists(p => p.IsOpen);
     public SeedTray Seeds { get; private set; }
@@ -68,6 +70,8 @@ public class Game : MonoBehaviour
         SheepPage = AddPage<SheepPage>();
         WorkshopPage = AddPage<WorkshopPage>();
         InventoryPage = AddPage<InventoryPage>();
+        TreePage = AddPage<TreePage>();
+        DessertPage = AddPage<DessertPage>();
         gameObject.AddComponent<PointerController>();
         Hud.SelectTab(Hud.HomeTab);
 
@@ -86,6 +90,25 @@ public class Game : MonoBehaviour
     public void ClosePages()
     {
         foreach (var page in pages) page.Close();
+    }
+
+    /// 디저트를 납품하고 골드를 받음. 도감의 별이 오르면 알려 줌
+    public void Deliver(ItemData item, int count)
+    {
+        var book = State.Desserts;
+        int stars = book.Stars(item.id), crystals = State.Crystal;
+        bool bonus = book.HasBonus;
+        int gold = State.Sell(item, count);
+        if (gold == 0) { Hud.Toast($"납품할 {Korean.With(item.name, "이", "가")} 없어요!"); return; }
+        if (book.Stars(item.id) == stars)
+        {
+            Sfx.Play(Sfx.Clip.Coin);
+            Hud.Toast($"{item.name} {count}개를 납품하고 {gold:N0} 골드를 받았어요!");
+            return;
+        }
+        Sfx.Play(Sfx.Clip.Fanfare);
+        Hud.Toast(book.HasBonus && !bonus ? $"모든 디저트 별 {Config.dessertBonusStars}개! 이제 전부 {Config.dessertBonus * 100f:0.#}% 더 비싸게 팔려요!"
+            : $"{item.name} 별 {book.Stars(item.id)}개! 이제 {book.Price(item):N0} 골드 (크리스탈 +{State.Crystal - crystals})");
     }
 
     void OnLeveledUp(int level)

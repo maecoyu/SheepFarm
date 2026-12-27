@@ -13,10 +13,12 @@ public class Farm : MonoBehaviour
     public const float BalloonY = 2.4f;
 
     public readonly List<Field> Fields = new List<Field>();
-    /// 목장에 나와 있는 양들. 공방에 배치된 양은 빠짐
+    /// 목장에 나와 있는 양들. 공방에 배치됐거나 쉬는 양은 빠짐
     public readonly List<Sheep> Flock = new List<Sheep>();
     readonly Dictionary<SheepRecord, Sheep> sheepOf = new Dictionary<SheepRecord, Sheep>();
     public SkyBalloon Balloon { get; private set; }
+    /// 목장의 중심인 구름솜 나무. 옮길 수는 있지만 하나뿐이고 없앨 수 없음
+    public TreeHome Tree { get; private set; }
     public readonly List<Structure> Structures = new List<Structure>();
     /// 부지 16곳의 모습
     public readonly List<LotView> Lots = new List<LotView>();
@@ -35,6 +37,7 @@ public class Farm : MonoBehaviour
         Catalog.Add(FieldProduct);
         Catalog.AddRange(Game.I.Config.workshops);
         Catalog.AddRange(Game.I.Config.structures);
+        Catalog.AddRange(Game.I.Config.ornaments);
         BuildLand();
         for (int x = -1; x <= 1; x++)
         for (int y = -1; y <= 1; y++) blocked.Add(PastureCell + new Vector2Int(x, y));
@@ -42,11 +45,12 @@ public class Farm : MonoBehaviour
         var pasture = NewSprite("Pasture", transform, "pasture", -3500).transform;
         pasture.localPosition = Pasture + new Vector2(0f, 0.15f) * PastureScale;
         pasture.localScale = Vector3.one * PastureScale;
-        AddStructure("barn", new Vector2Int(-3, 0));
-        AddStructure("stall", new Vector2Int(-1, -2));
         AddStructure("tree", new Vector2Int(-2, -2));
         AddStructure("tree", new Vector2Int(2, -2));
         AddStructure("lollipop", new Vector2Int(2, 2));
+        Tree = NewChild("Home Tree", transform).AddComponent<TreeHome>();
+        Tree.Init(new BuildingData("구름솜 나무", "tree_1", BuildCategory.Structure, 0, 1), Vector2Int.zero);
+        Structures.Add(Tree);
         BuildGrid();
 
         var book = Game.I.State.Sheep;
@@ -69,6 +73,7 @@ public class Farm : MonoBehaviour
     void Update()
     {
         Land.Tick(Time.deltaTime);
+        Game.I.State.Tree.Tick(Time.deltaTime);
         if (recentering)
         {
             float k = 1f - Mathf.Exp(-10f * Time.deltaTime);
@@ -107,16 +112,26 @@ public class Farm : MonoBehaviour
         }
         Land.Changed += OnLandChanged;
 
-        // 목장 바깥은 화면 끝까지 숲
+        // 목장 바깥은 화면 끝까지 안개 낀 숲
         var forest = NewChild("Forest", transform).transform;
         for (int x = -16; x <= 16; x++)
         for (int y = -16; y <= 16; y++)
         {
             var cell = new Vector2Int(x, y);
             var spot = TileGrid.Center(cell);
+            if ((x + y) % 2 == 0 && Mathf.Abs(spot.x) < 19f && Mathf.Abs(spot.y) < 13f && FarFromLand(cell)) LotView.Fog(forest, spot, 1.7f);
             if (Land.LotAt(cell) != null || Mathf.Abs(spot.x) > 19f || Random.value < 0.3f) continue;
             LotView.Plant(forest, spot, Random.value < 0.8f ? "wild_pine" : "wild_bush");
         }
+    }
+
+    /// 넓힐 수 있는 땅을 가리지 않도록 두 칸은 띄움
+    static bool FarFromLand(Vector2Int cell)
+    {
+        for (int x = -2; x <= 2; x++)
+        for (int y = -2; y <= 2; y++)
+            if (Land.LotAt(cell + new Vector2Int(x, y)) != null) return false;
+        return true;
     }
 
     void OnLandChanged(Lot changed)
@@ -142,6 +157,9 @@ public class Farm : MonoBehaviour
                 game.Sfx.Play(Sfx.Clip.Fanfare);
                 game.Hud.Toast("새 땅이 열렸어요! 이제 여기에도 지을 수 있어요.");
                 break;
+            case LotState.Fog:
+                game.Hud.Toast($"구름솜 나무가 {Land.FogStage(lot)}단계로 자라면 안개가 걷혀요!");
+                break;
             case LotState.Expanding:
                 game.Hud.Toast($"땅을 넓히는 중이에요. {CropData.TimeText(lot.SecondsLeft)} 남았어요!");
                 break;
@@ -164,12 +182,27 @@ public class Farm : MonoBehaviour
     public int CountOf(BuildingData data)
         => data == FieldProduct ? Fields.Count : Structures.FindAll(s => s.Data == data).Count;
     public int MaxOf(BuildingData data)
-        => data == FieldProduct ? Game.I.Config.landPrices.Length : data.maxCount;
+    {
+        if (data == FieldProduct) return Game.I.Config.landPrices.Length;
+        int max = data.maxCount > 0 ? data.maxCount : Unlimited;
+        return data.IsWorkshop ? Mathf.Min(max, Game.I.State.Tree.Now.workshopMax) : max;
+    }
+    public const int Unlimited = int.MaxValue;
+
+    /// 아직 지을 수 없는 이유("나무 2단계", "별 3개"). 지을 수 있으면 null
+    public string LockOf(BuildingData data)
+    {
+        var state = Game.I.State;
+        if (state.Tree.Stage < data.treeStage) return $"나무 {data.treeStage}단계";
+        if (!string.IsNullOrEmpty(data.dessertId) && state.Desserts.Stars(data.dessertId) < data.dessertStars) return $"도감 별 {data.dessertStars}개";
+        return null;
+    }
+
     /// 하나 더 지을 때의 가격. 더 지을 수 없으면 -1
     public int NextPrice(BuildingData data)
     {
         int count = CountOf(data);
-        if (count >= MaxOf(data)) return -1;
+        if (count >= MaxOf(data) || LockOf(data) != null) return -1;
         return data == FieldProduct ? Game.I.Config.landPrices[count] : data.price;
     }
 
@@ -273,10 +306,11 @@ public class Farm : MonoBehaviour
         return best;
     }
 
-    void ShowCursor(Vector2Int cell, bool ok)
+    void ShowCursor(Vector2Int cell, bool ok, int size = 1)
     {
         cursor.enabled = true;
-        cursor.transform.localPosition = TileGrid.Center(cell);
+        cursor.transform.localPosition = TileGrid.Center(cell, size);
+        cursor.transform.localScale = Vector3.one * (TileGrid.Width / 4.42f * size);
         cursor.color = ok ? new Color(0.45f, 1f, 0.45f, 0.45f) : new Color(1f, 0.35f, 0.3f, 0.5f);
     }
 
@@ -360,6 +394,10 @@ public class Farm : MonoBehaviour
     {
         Placeable best = FieldAt(world);
         if (best != null) return best;
+        // 큰 나무에 가려진 것도 바닥 칸을 누르면 집을 수 있도록 칸을 먼저 봄
+        var cell = TileGrid.CellAt(world);
+        best = Structures.Find(s => s.Covers(cell));
+        if (best != null) return best;
         foreach (var structure in Structures)
             if (structure.Contains(world) && (best == null || structure.transform.position.y < best.transform.position.y)) best = structure;
         return best;
@@ -370,13 +408,22 @@ public class Farm : MonoBehaviour
     {
         var cell = TileGrid.CellAt(world);
         item.ShowAt(cell);
-        ShowCursor(cell, CanBuild(cell, item));
+        ShowCursor(cell, CanBuild(cell, item), item.Size);
     }
 
     /// 이 칸에 놓을 수 있는지. moving: 지금 옮기는 중인 것 (자기 자리는 빈 칸으로 침)
     public bool CanBuild(Vector2Int cell, Placeable moving = null)
+    {
+        int size = moving != null ? moving.Size : 1;
+        for (int x = 0; x < size; x++)
+        for (int y = 0; y < size; y++)
+            if (!IsEmpty(cell + new Vector2Int(x, y), moving)) return false;
+        return true;
+    }
+
+    bool IsEmpty(Vector2Int cell, Placeable moving)
         => Land.IsOpen(cell) && !blocked.Contains(cell)
-           && !Fields.Exists(f => f != moving && f.Cell == cell) && !Structures.Exists(s => s != moving && s.Cell == cell);
+           && !Fields.Exists(f => f != moving && f.Covers(cell)) && !Structures.Exists(s => s != moving && s.Covers(cell));
 
     /// 옮기던 것을 내려놓음. 놓을 수 없는 칸이면 원래 자리로. 심어 둔 작물은 그대로
     public void MoveItem(Placeable item, Vector2 world)
@@ -429,14 +476,15 @@ public class Farm : MonoBehaviour
             : PastureSpot(LandingSpot(new Vector2(Random.Range(-6f, 7f), Random.Range(-3.6f, 0.5f)), sheep));
         sheep.Init(this, record, spot);
         sheepOf[record] = sheep;
-        Flock.Add(sheep);
+        if (record.Grazing) Flock.Add(sheep);
+        else sheep.gameObject.SetActive(false);
     }
 
-    /// 공방에 배치되면 목장에서 사라지고, 해제되면 돌아옴
+    /// 공방에 배치되거나 쉬러 가면 목장에서 사라지고, 나중에 돌아옴
     void OnSheepMoved(SheepRecord record)
     {
         var sheep = sheepOf[record];
-        bool grazing = record.assignedBuildingId == null;
+        bool grazing = record.Grazing;
         Flock.Remove(sheep);
         if (grazing) Flock.Add(sheep);
         sheep.gameObject.SetActive(grazing);
@@ -469,10 +517,7 @@ public class Farm : MonoBehaviour
         foreach (var field in Fields)
             if (field.Contains(world, 1.3f)) return false;
         foreach (var structure in Structures)
-        {
-            var foot = structure.Foot;
-            if (Mathf.Abs(world.x - foot.x) < 0.9f && Mathf.Abs(world.y - foot.y) < 0.3f) return false;
-        }
+            if (structure.Blocks(world)) return false;
         return true;
     }
 

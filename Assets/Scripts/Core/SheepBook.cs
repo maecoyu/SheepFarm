@@ -10,8 +10,11 @@ public class SheepRecord
     public int level = 1;
     /// 중복으로 뽑아서 모인 강화 조각
     public int shards;
-    /// 배치된 공방의 id. null이면 목장 방목 중
+    /// 배치된 공방의 id. null이면 목장에 있거나 쉬는 중
     public string assignedBuildingId;
+    /// 목장에 나오지 않고 쉬는 중
+    public bool resting;
+    public bool Grazing => owned && assignedBuildingId == null && !resting;
 
     public string id => Data.id;
     public string name => Data.name;
@@ -27,22 +30,29 @@ public class SheepBook
 {
     public readonly List<SheepRecord> Records = new List<SheepRecord>();
     public int OwnedCount => Records.FindAll(r => r.owned).Count;
+    /// 목장에 풀어놓은 양의 수와, 한꺼번에 풀어놓을 수 있는 수
+    public int GrazingCount => Records.FindAll(r => r.Grazing).Count;
+    public int FlockLimit => tree.Now.flock;
+    bool Full => GrazingCount >= FlockLimit;
 
     /// 새 양을 얻었을 때
     public event Action<SheepRecord> Obtained;
-    /// 공방에 배치되거나 목장으로 돌아왔을 때
+    /// 공방에 배치되거나, 쉬러 가거나, 목장으로 돌아왔을 때
     public event Action<SheepRecord> Moved;
 
     readonly GameConfig config;
+    readonly TreeBook tree;
 
-    public SheepBook(GameConfig config)
+    public SheepBook(GameConfig config, TreeBook tree)
     {
+        this.tree = tree;
         this.config = config;
         foreach (var data in config.sheep) Records.Add(new SheepRecord(data));
         foreach (var start in config.startSheep)
         {
             var record = Find(start.id);
             if (record == null) continue;
+            record.resting = Full;
             record.owned = true;
             record.level = Mathf.Clamp(start.level, 1, config.sheepMaxLevel);
             record.shards = start.shards;
@@ -60,6 +70,7 @@ public class SheepBook
         isNew = !record.owned;
         if (isNew)
         {
+            record.resting = Full; // 목장이 가득 찼으면 쉬는 곳으로
             record.owned = true;
             Obtained?.Invoke(record);
         }
@@ -157,19 +168,45 @@ public class SheepBook
     {
         if (!sheep.owned || sheep.assignedBuildingId == buildingId) return false;
         var before = WorkerOf(buildingId);
-        int grazing = Records.FindAll(r => r.owned && r.assignedBuildingId == null).Count;
-        if (sheep.assignedBuildingId == null && before == null && grazing <= 1) return false;
+        bool wasGrazing = sheep.Grazing;
+        if (wasGrazing && before == null && GrazingCount <= 1) return false;
 
         // 돌아오는 양이 먼저 목장에 도착해야 목장이 비는 순간이 없음
-        if (before != null) Unassign(before);
+        if (before != null)
+        {
+            before.resting = !wasGrazing && Full; // 목장에서 온 양과 교대하면 그 자리로
+            before.assignedBuildingId = null;
+            Moved?.Invoke(before);
+        }
+        sheep.resting = false;
         sheep.assignedBuildingId = buildingId;
         Moved?.Invoke(sheep);
         return true;
     }
 
+    /// 쉬는 양을 목장에 풀어놓음. 목장이 가득 찼으면 false
+    public bool TryRelease(SheepRecord sheep)
+    {
+        if (!sheep.owned || !sheep.resting || Full) return false;
+        sheep.resting = false;
+        Moved?.Invoke(sheep);
+        return true;
+    }
+
+    /// 목장의 양을 쉬게 함. 마지막 한 마리면 false
+    public bool TryRest(SheepRecord sheep)
+    {
+        if (!sheep.Grazing || GrazingCount <= 1) return false;
+        sheep.resting = true;
+        Moved?.Invoke(sheep);
+        return true;
+    }
+
+    /// 배치 해제. 목장에 자리가 없으면 쉬러 감
     public void Unassign(SheepRecord sheep)
     {
         if (sheep.assignedBuildingId == null) return;
+        sheep.resting = Full;
         sheep.assignedBuildingId = null;
         Moved?.Invoke(sheep);
     }

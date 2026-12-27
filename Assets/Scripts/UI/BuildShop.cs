@@ -10,7 +10,7 @@ public class BuildShop : Page
         public BuildingData Data;
         public RectTransform Rect;
         public Text Count, Price;
-        public Image Button, Coin;
+        public Image Button, Coin, Picture;
     }
 
     const float CardHeight = 600f, Space = 24f;
@@ -66,6 +66,7 @@ public class BuildShop : Page
 
         var picture = Ui.Image("Picture", panel.transform, data.sprite, Color.white);
         picture.preserveAspect = true;
+        card.Picture = picture;
         Ui.Place(picture.rectTransform, Top, Ui.Center, new Vector2(0f, -226f), new Vector2(width - 60f, 270f));
         Label("Name", panel.transform, data.name, 42, TextAnchor.MiddleCenter, 14f, 382f, width - 28f, 58f);
 
@@ -92,7 +93,9 @@ public class BuildShop : Page
     {
         var game = Game.I;
         int price = game.Farm.NextPrice(data);
-        if (price < 0) game.Hud.Toast($"{data.name}: 더 지을 수 없어요!");
+        string locked = game.Farm.LockOf(data);
+        if (locked != null) game.Hud.Toast(data.IsWorkshop ? $"구름솜 나무를 {data.treeStage}단계까지 키우면 지을 수 있어요!" : $"디저트 도감에서 {game.Config.Item(data.dessertId).name} 별을 {data.dessertStars}개 모으면 지을 수 있어요!");
+        else if (price < 0) game.Hud.Toast(data.IsWorkshop && game.State.Tree.Next != null ? "구름솜 나무를 키우면 더 지을 수 있어요!" : $"{data.name}: 더 지을 수 없어요!");
         else if (game.State.Gold < price) game.Hud.Toast(Farm.NoGold);
         else
         {
@@ -108,8 +111,11 @@ public class BuildShop : Page
         foreach (var card in cards)
         {
             int price = game.Farm.NextPrice(card.Data);
-            card.Count.text = $"{game.Farm.CountOf(card.Data)}/{game.Farm.MaxOf(card.Data)}";
-            card.Price.text = price < 0 ? "모두 지음" : $"짓기 {price:N0}";
+            string locked = game.Farm.LockOf(card.Data);
+            int count = game.Farm.CountOf(card.Data), max = game.Farm.MaxOf(card.Data);
+            card.Count.text = max == Farm.Unlimited ? $"{count}개" : $"{count}/{max}";
+            card.Picture.color = locked != null ? new Color(0.45f, 0.4f, 0.4f, 0.45f) : Color.white;
+            card.Price.text = locked ?? (price < 0 ? "모두 지음" : $"짓기 {price:N0}");
             // 가격은 동전 오른쪽의 남은 자리에
             float width = card.Button.rectTransform.sizeDelta.x;
             card.Price.rectTransform.anchoredPosition = new Vector2(price < 0 ? 0f : 33f, 0f);

@@ -9,7 +9,7 @@ public class SheepPage : Page
 
     int filter; // 0 = 전체, 그다음은 속성 순서
     SheepRecord selected;
-    (bool, bool) drawnAfford;
+    (bool, bool, bool) drawnAfford;
 
     SheepBook Book => Game.I.State.Sheep;
     GameConfig Config => Game.I.Config;
@@ -32,9 +32,10 @@ public class SheepPage : Page
         }
         if (Portrait) y += 94f;
         const float DrawWidth = 400f;
-        Label("Owned", root, $"모은 양 {Book.OwnedCount}/{Book.Records.Count}", 38, Portrait ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight,
-            Portrait ? Margin + 6f : Size.x - Margin - DrawWidth - 330f, y + 12f, 310f, 56f);
-        Button($"양 뽑기  {Config.drawGold:N0} 골드", root, Game.I.State.Gold >= Config.drawGold ? Green : Gray, 38, Size.x - Margin - DrawWidth, y, DrawWidth, 80f, DrawSheep);
+        Label("Owned", root, $"도감 {Book.OwnedCount}/{Book.Records.Count}   목장 {Book.GrazingCount}/{Book.FlockLimit}", 38, Portrait ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight,
+            Portrait ? Margin + 6f : Size.x - Margin - DrawWidth - 440f, y + 12f, 420f, 56f);
+        int tickets = Game.I.State.DrawTickets;
+        Button(tickets > 0 ? $"양 뽑기  뽑기권 {tickets}장" : $"양 뽑기  {Config.drawGold:N0} 골드", root, tickets > 0 || Game.I.State.Gold >= Config.drawGold ? Green : Gray, 38, Size.x - Margin - DrawWidth, y, DrawWidth, 80f, DrawSheep);
         y += 100f;
 
         // 가로형: 왼쪽 목록 + 오른쪽 상세 / 세로형: 위 목록 + 아래 상세
@@ -84,10 +85,10 @@ public class SheepPage : Page
     }
 
     string StatusText(SheepRecord sheep)
-        => !sheep.owned ? "미보유" : sheep.assignedBuildingId == null ? "목장 방목 중" : $"{Game.I.State.Workshop(sheep.assignedBuildingId).Building.name} 배치 중";
+        => !sheep.owned ? "미보유" : sheep.resting ? "쉬는 중" : sheep.Grazing ? "목장 방목 중" : $"{Game.I.State.Workshop(sheep.assignedBuildingId).Building.name} 배치 중";
 
     static Color StatusColor(SheepRecord sheep)
-        => !sheep.owned ? Gray : sheep.assignedBuildingId == null ? new Color(0.78f, 0.92f, 0.62f) : new Color(1f, 0.84f, 0.55f);
+        => !sheep.owned ? Gray : sheep.resting ? new Color(0.8f, 0.84f, 0.98f) : sheep.assignedBuildingId == null ? new Color(0.78f, 0.92f, 0.62f) : new Color(1f, 0.84f, 0.55f);
 
     // ---------------------------------------------------------------- 상세
 
@@ -136,10 +137,11 @@ public class SheepPage : Page
             if (!canGold) goldText.color = red;
             if (!canShards) shardText.color = red;
         }
-        float half = (w - 20f) / 2f;
-        Button("강화", panel, !max && canGold && canShards ? Green : Gray, 44, 30f, 596f, half, 120f, Upgrade);
+        float third = (w - 28f) / 3f;
+        Button("강화", panel, !max && canGold && canShards ? Green : Gray, 44, 30f, 596f, third, 120f, Upgrade);
+        Button(sheep.resting ? "목장에 풀기" : "쉬게 하기", panel, sheep.resting || sheep.Grazing ? new Color(0.78f, 0.9f, 1f) : Gray, 34, 44f + third, 596f, third, 120f, ToggleRest);
         bool working = sheep.assignedBuildingId != null;
-        Button(working ? "배치 해제" : "공방에 배치", panel, working ? new Color(1f, 0.8f, 0.86f) : Active, 40, 50f + half, 596f, half, 120f, ToggleAssign);
+        Button(working ? "배치 해제" : "공방에 배치", panel, working ? new Color(1f, 0.8f, 0.86f) : Active, 34, 58f + third * 2f, 596f, third, 120f, ToggleAssign);
     }
 
     static string Percent(float ratio) => $"{ratio * 100f:0.#}%";
@@ -150,10 +152,10 @@ public class SheepPage : Page
     void DrawSheep()
     {
         var game = Game.I;
-        if (!game.State.TrySpend(Config.drawGold)) { game.Hud.Toast(Farm.NoGold); return; }
+        if (!game.State.TryPayDraw()) { game.Hud.Toast(Farm.NoGold); return; }
         selected = Book.Draw(out bool isNew);
         game.Sfx.Play(Sfx.Clip.Fanfare, isNew ? 1.1f : 0.9f);
-        game.Hud.Toast(isNew ? $"새로운 양! '{selected.name}'{Korean.Pick(selected.name, "이", "가")} 목장에 왔어요!" : $"'{selected.name}'{Korean.Pick(selected.name, "은", "는")} 이미 있어서 강화 조각 +{Config.shardsPerDuplicate}");
+        game.Hud.Toast(isNew ? $"새로운 양! '{selected.name}'{Korean.Pick(selected.name, "이", "가")} {(selected.resting ? "왔어요! 목장이 가득 차서 쉬고 있어요" : "목장에 왔어요!")}" : $"'{selected.name}'{Korean.Pick(selected.name, "은", "는")} 이미 있어서 강화 조각 +{Config.shardsPerDuplicate}");
         Draw();
     }
 
@@ -171,10 +173,26 @@ public class SheepPage : Page
         Draw();
     }
 
+    /// 목장에 풀어놓거나 쉬게 함. 한꺼번에 풀어놓을 수 있는 수는 구름솜 나무가 정함
+    void ToggleRest()
+    {
+        var game = Game.I;
+        if (selected.resting)
+            game.Hud.Toast(Book.TryRelease(selected) ? $"{Korean.With(selected.name, "을", "를")} 목장에 풀어놓았어요!"
+                : $"지금은 {Book.FlockLimit}마리까지 풀 수 있어요. {(game.State.Tree.Next != null ? "구름솜 나무를 키워 보세요!" : "다른 양을 쉬게 해 주세요!")}");
+        else if (!selected.Grazing) game.Hud.Toast("공방에서 일하는 중이에요. 먼저 배치를 해제해 주세요!");
+        else game.Hud.Toast(Book.TryRest(selected) ? $"{Korean.With(selected.name, "이", "가")} 쉬러 갔어요." : LastSheep);
+        Draw();
+    }
+
     void ToggleAssign()
     {
         var game = Game.I;
-        if (selected.assignedBuildingId != null) Book.Unassign(selected);
+        if (selected.assignedBuildingId != null)
+        {
+            Book.Unassign(selected);
+            if (selected.resting) game.Hud.Toast("목장이 가득 차서 쉬러 갔어요.");
+        }
         else
         {
             // 능력이 쓸모 있는 공방 중 빈 곳을 먼저, 없으면 첫 번째 공방의 양과 교대
@@ -194,5 +212,5 @@ public class SheepPage : Page
         if (drawnAfford != Afford()) Draw();
     }
 
-    (bool, bool) Afford() => (Game.I.State.Gold >= Config.drawGold, Game.I.State.Gold >= Book.UpgradeGold(selected));
+    (bool, bool, bool) Afford() => (Game.I.State.DrawTickets > 0, Game.I.State.Gold >= Config.drawGold, Game.I.State.Gold >= Book.UpgradeGold(selected));
 }

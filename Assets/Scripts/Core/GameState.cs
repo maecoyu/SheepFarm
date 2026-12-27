@@ -13,6 +13,10 @@ public class GameState
     public Inventory Items { get; }
     public SheepBook Sheep { get; }
     public LandBook Land { get; }
+    public TreeBook Tree { get; }
+    public DessertBook Desserts { get; }
+    /// 양 뽑기권. 뽑을 때 골드보다 먼저 씀
+    public int DrawTickets { get; private set; }
     /// 지어진 공방들의 생산 대기열
     public readonly List<Production> Workshops = new List<Production>();
 
@@ -26,8 +30,11 @@ public class GameState
         Gold = config.startGold;
         Quest = new QuestTracker(config);
         Items = new Inventory(config);
-        Sheep = new SheepBook(config);
-        Land = new LandBook(config);
+        Tree = new TreeBook(config);
+        Desserts = new DessertBook(config);
+        Sheep = new SheepBook(config, Tree);
+        Land = new LandBook(config, Tree);
+        Tree.Grown += () => DrawTickets += Tree.Now.tickets;
     }
 
     /// 새로 지은 공방. id는 "milk_workshop_1"처럼 같은 건물끼리 번호가 붙음
@@ -41,12 +48,21 @@ public class GameState
 
     public Production Workshop(string id) => Workshops.Find(w => w.Id == id);
 
-    /// 디저트를 팔고 받은 골드를 돌려줌. 팔 수 없으면 0
+    /// 양을 한 번 뽑는 값을 냄. 뽑기권이 있으면 그것부터
+    public bool TryPayDraw()
+    {
+        if (DrawTickets == 0) return TrySpend(config.drawGold);
+        DrawTickets--;
+        return true;
+    }
+
+    /// 디저트를 납품하고 받은 골드를 돌려줌. 팔 수 없으면 0
     public int Sell(ItemData item, int count)
     {
         if (!item.dessert || !Items.TryTake(item.id, count)) return 0;
-        int gold = item.sellPrice * count;
+        int gold = Desserts.Deliver(item, count, out int crystals);
         AddGold(gold);
+        AddCrystal(crystals);
         return gold;
     }
 

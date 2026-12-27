@@ -101,7 +101,8 @@ public class WorkshopPage : Page
     {
         var worker = production.Worker;
         float middle = area.center.x;
-        White(Label("Title", root, production.Building.name, 62, TextAnchor.MiddleCenter, middle - 380f, area.y, 760f, 80f));
+        White(Label("Title", root, $"{production.Building.name} Lv.{production.Level}", 62, TextAnchor.MiddleCenter, middle - 380f, area.y, 760f, 80f));
+        BuildUpgrade(middle + 236f, area.y + 176f);
         const float PillWidth = 620f;
         var pill = Picture("Effect", root, "ui_fill", worker != null ? Green : Shade, middle - PillWidth / 2f, area.y + 92f, PillWidth, 66f);
         var effect = Label("Text", pill.transform, worker != null ? $"현재 적용 효과: {Book.EffectText(worker, worker.level)}" : "양을 배치하면 고유 능력이 적용돼요",
@@ -145,6 +146,28 @@ public class WorkshopPage : Page
         bool two = worker != null && !picking;
         Button(label, root, Blue, 42, two ? middle - ButtonWidth - 10f : middle - ButtonWidth / 2f, buttonsTop, ButtonWidth, 104f, () => Pick(!picking));
         if (two) Button("배치 해제", root, Pink, 42, middle + 10f, buttonsTop, ButtonWidth, 104f, () => { Book.Unassign(worker); Draw(); });
+    }
+
+    /// 오른쪽 위: 공방 레벨 올리기
+    void BuildUpgrade(float x, float y)
+    {
+        bool max = production.Level >= production.MaxLevel;
+        var button = Button(max ? $"최고 Lv.{production.MaxLevel}" : $"Lv.{production.Level + 1} 강화", root, !max && Game.I.State.Gold >= production.UpgradeGold ? Green : Gray, 34, x, y, 190f, 78f, Upgrade);
+        button.name = "Workshop Upgrade";
+        if (!max)
+        {
+            Picture("Upgrade Coin", root, "coin", Color.white, x + 14f, y + 82f, 46f, 46f);
+            White(Label("Upgrade Gold", root, production.UpgradeGold.ToString("N0"), 34, TextAnchor.MiddleLeft, x + 66f, y + 82f, 124f, 46f));
+        }
+        White(Label("Upgrade Effect", root, $"제작 시간 -{production.TimeBonus * 100f:0.#}%", 28, TextAnchor.MiddleCenter, x - 10f, y + (max ? 82f : 130f), 210f, 40f));
+    }
+
+    void Upgrade()
+    {
+        string problem = production.TryUpgrade();
+        if (problem == null) Game.I.Sfx.Play(Sfx.Clip.Fanfare, 1.2f);
+        Game.I.Hud.Toast(problem ?? $"{production.Building.name} Lv.{production.Level} 달성! 제작이 더 빨라졌어요!");
+        Draw();
     }
 
     void Arrow(string name, float x, float y, int step)
@@ -242,7 +265,7 @@ public class WorkshopPage : Page
             if (have < recipe.inputCount) need.color = new Color(0.75f, 0.12f, 0.1f);
             else White(need);
             Picture("Coin", card, "coin", Color.white, X + w / 2f + 4f, 82f, 50f, 50f);
-            White(Label("Price", card, output.sellPrice.ToString("N0"), 36, TextAnchor.MiddleLeft, X + w / 2f + 62f, 82f, w / 2f - 66f, 50f));
+            White(Label("Price", card, Game.I.State.Desserts.Price(output).ToString("N0"), 36, TextAnchor.MiddleLeft, X + w / 2f + 62f, 82f, w / 2f - 66f, 50f));
             Label("Result", card, CountText(recipe), 28, TextAnchor.MiddleLeft, X + 6f, 136f, w - 12f, 38f);
             float main = w * 0.66f;
             Button("제작하기", card, most > 0 ? Green : Gray, 38, X, 178f, main, 74f, () => Make(recipe, 1));
@@ -284,7 +307,7 @@ public class WorkshopPage : Page
 
     /// 화면을 다시 그려야 하는 변화만 모은 것 (시간이 흐르는 것은 막대와 글자만 바꿈)
     string StateKey()
-        => $"{production.Queue.Count}/{production.Queue.FindAll(j => j.done).Count}/{Game.I.State.Items.Version}/{production.Worker?.id}/{production.Worker?.level}";
+        => $"{production.Queue.Count}/{production.Queue.FindAll(j => j.done).Count}/{Game.I.State.Items.Version}/{production.Worker?.id}/{production.Worker?.level}/{production.Level}/{Game.I.State.Gold >= production.UpgradeGold}";
 
     protected override void Refresh()
     {

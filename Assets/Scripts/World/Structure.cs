@@ -11,19 +11,24 @@ public class Structure : Placeable
     float popTime = 99f;
 
     /// 그림의 발이 닿는 자리 (양이 피해 다니는 기준)
-    public Vector2 Foot => TileGrid.Center(Cell) + Offset;
+    public Vector2 Foot => FootAt(Cell);
+    protected virtual Vector2 FootAt(Vector2Int cell) => TileGrid.Center(cell) + Offset;
+    protected virtual float BaseScale => Scale;
+
+    /// 양이 서 있을 수 없는 자리인지
+    public virtual bool Blocks(Vector2 world) => Mathf.Abs(world.x - Foot.x) < 0.9f && Mathf.Abs(world.y - Foot.y) < 0.3f;
 
     public virtual void Init(BuildingData data, Vector2Int cell)
     {
         Data = data;
         picture = Farm.NewSprite("Picture", transform, data.sprite, 0);
-        transform.localScale = Vector3.one * Scale;
+        transform.localScale = Vector3.one * BaseScale;
         MoveTo(cell);
     }
 
     public override void ShowAt(Vector2Int cell)
     {
-        var foot = TileGrid.Center(cell) + Offset;
+        var foot = FootAt(cell);
         transform.localPosition = foot;
         picture.sortingOrder = Farm.OrderFor(foot.y);
     }
@@ -35,7 +40,7 @@ public class Structure : Placeable
     }
 
     /// 바닥 칸이나 그림의 몸통을 눌렀는지
-    public bool Contains(Vector2 world) => Hit(world, Cell, picture.sprite);
+    public virtual bool Contains(Vector2 world) => Hit(world, Cell, picture.sprite);
 
     public static bool Hit(Vector2 world, Vector2Int cell, Sprite sprite)
     {
@@ -51,6 +56,6 @@ public class Structure : Placeable
         if (popTime > 1f) return;
         popTime += Time.deltaTime;
         float pop = popTime < 0.5f ? Mathf.Sin(popTime * 25f) * 0.12f * (1f - popTime * 2f) : 0f;
-        transform.localScale = new Vector3(1f + pop, 1f - pop, 1f) * Scale;
+        transform.localScale = new Vector3(1f + pop, 1f - pop, 1f) * BaseScale;
     }
 }

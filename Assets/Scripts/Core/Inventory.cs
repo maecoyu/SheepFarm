@@ -5,12 +5,21 @@ public class Inventory
 {
     readonly Dictionary<string, int> counts = new Dictionary<string, int>();
 
+    readonly HashSet<string> found = new HashSet<string>();
+
+    /// 한 번이라도 가져 본 적이 있는지
+    public bool Found(string id) => found.Contains(id);
+
     /// 내용이 바뀔 때마다 1씩 늘어남. 화면이 다시 그릴 때를 아는 데 씀
     public int Version { get; private set; }
 
     public Inventory(GameConfig config)
     {
-        foreach (var item in config.items) counts[item.id] = item.startCount;
+        foreach (var item in config.items)
+        {
+            counts[item.id] = item.startCount;
+            if (item.startCount > 0) found.Add(item.id);
+        }
     }
 
     public int Count(string id) => counts.TryGetValue(id, out int count) ? count : 0;
@@ -18,6 +27,7 @@ public class Inventory
     public void Add(string id, int amount)
     {
         counts[id] = Count(id) + amount;
+        if (amount > 0) found.Add(id);
         Version++;
     }
 
