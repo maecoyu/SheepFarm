@@ -36,8 +36,10 @@ public class SeedTray : MonoBehaviour
         var panel = Ui.Image("Seed Tray", game.Screen.Frame, "ui_panel", Art.Cream);
         panel.raycastTarget = true;
         root = panel.rectTransform;
-        Ui.Place(root, Vector2.zero, Vector2.zero, new Vector2(Hud.Gap, Hud.BottomHeight + Hud.Gap * 2f),
+        void Layout() => Ui.Place(root, Vector2.zero, Vector2.zero, new Vector2(Hud.Gap, Hud.BottomHeight + Hud.Gap * 2f),
             new Vector2(Width, Header + rows * (CardHeight + 8f) + 18f));
+        Layout();
+        game.Screen.Changed += Layout;
 
         var topLeft = new Vector2(0f, 1f);
         title = Ui.Text("Title", root, 40, TextAnchor.MiddleLeft, Art.Outline);
@@ -138,7 +140,6 @@ public class SeedTray : MonoBehaviour
     /// 이 밭에 고른 작물을 심음. 새로 심는 중에는 자라고 있는 밭을 건드리지 않음
     public void Paint(Field field, CropData crop)
     {
-        if (field.State == FieldState.Wild) return;
         if (!changing && field.State != FieldState.Empty) return;
         field.Plant(crop);
     }

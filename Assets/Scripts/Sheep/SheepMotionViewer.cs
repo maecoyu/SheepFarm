@@ -89,7 +89,7 @@ public class SheepMotionViewer : MonoBehaviour
         var color = Ui.TextButton("털 색 바꾸기", screen.Frame, Color.white, 36, () =>
         {
             choco = !choco;
-            rig.SetWoolColor(choco ? Farm.ChocoWool : Color.white);
+            rig.SetWoolColor(choco ? new Color(0.72f, 0.54f, 0.45f) : Color.white);
         }, out _);
         Ui.Place(color.rectTransform, Vector2.one, Vector2.one, new Vector2(-30f, -30f), new Vector2(280f, 90f));
     }
