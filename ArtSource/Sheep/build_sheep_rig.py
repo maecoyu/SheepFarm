@@ -515,7 +515,7 @@ def prefab_yaml():
 '''
             body += f'--- !u!210 &{g + 210}\nSortingGroup:\n' + OBJ + go + '  m_Enabled: 1\n  m_SortingLayerID: 0\n  m_SortingLayer: 0\n  m_SortingOrder: 0\n'
             body += mono('Assets/Scripts/Sheep/SheepRig.cs', g + 114, '  wool:\n' + ''.join(f'  - {{fileID: {ids[w] + 114}}}\n' for w in WOOL)
-                         + f'  tail: {{fileID: {ids["Tail"] + 212}}}\n  grass: {{fileID: {ids["Grass"] + 212}}}\n  mouth: {{fileID: {ids["Mouth_Point"] + 4}}}\n  root: {{fileID: {ids["Root"] + 4}}}\n')
+                         + f'  tail: {{fileID: {ids["Tail"] + 212}}}\n  grass: {{fileID: {ids["Grass"] + 212}}}\n  mouth: {{fileID: {ids["Mouth_Point"] + 4}}}\n  root: {{fileID: {ids["Root"] + 4}}}\n  baseSpeed: 0.8\n  woolFloat: 0.25\n  woolBounce: 1.25\n')
         elif n in WOOL:
             comps += [(33, g + 33), (23, g + 23), (114, g + 114)]
             body += f'--- !u!33 &{g + 33}\nMeshFilter:\n' + OBJ + go + '  m_Mesh: {fileID: 0}\n'
