@@ -26,19 +26,15 @@ public class SheepMotionViewer : MonoBehaviour
     readonly List<SpriteRenderer> tufts = new List<SpriteRenderer>();
     readonly List<Puff> puffs = new List<Puff>();
     readonly Dictionary<SheepMotion, Image> buttons = new Dictionary<SheepMotion, Image>();
-    float[] baseFloat, baseBounce;
 
     SheepMotion motion;
     float shakeTime, ground;
-    float speed = 1f, woolFloat = 1f, woolBounce = 1f;
     bool choco;
 
     void Start()
     {
         rig = FindAnyObjectByType<SheepRig>();
         rig.WoolPopped += PopWool;
-        baseFloat = Array.ConvertAll(rig.wool, w => w.floatAmount);
-        baseBounce = Array.ConvertAll(rig.wool, w => w.bounce);
 
         screen = gameObject.AddComponent<ScreenLayout>();
         screen.Init();
@@ -82,9 +78,9 @@ public class SheepMotionViewer : MonoBehaviour
             buttons[kind] = button;
         }
 
-        Stepper(0, "재생 속도", 0.1f, 0.2f, 2f, () => speed, v => speed = v);
-        Stepper(1, "둥실거림", 0.25f, 0f, 4f, () => woolFloat, v => woolFloat = v);
-        Stepper(2, "출렁임", 0.25f, 0f, 3f, () => woolBounce, v => woolBounce = v);
+        Stepper(0, "재생 속도", 0.1f, 0.2f, 2f, () => rig.baseSpeed, v => rig.baseSpeed = v);
+        Stepper(1, "둥실거림", 0.25f, 0f, 4f, () => rig.woolFloat, v => rig.woolFloat = v);
+        Stepper(2, "출렁임", 0.25f, 0f, 3f, () => rig.woolBounce, v => rig.woolBounce = v);
 
         var color = Ui.TextButton("털 색 바꾸기", screen.Frame, Color.white, 36, () =>
         {
@@ -109,23 +105,13 @@ public class SheepMotionViewer : MonoBehaviour
         {
             set(Mathf.Clamp(get() + amount, min, max));
             value.text = get().ToString("0.0#");
-            Apply();
+            rig.ApplyFeel();
         }
         var minus = Ui.TextButton("-", screen.Frame, Color.white, 48, () => Change(-step), out _);
         Ui.Place(minus.rectTransform, corner, Ui.Center, new Vector2(285f, y), new Vector2(90f, 90f));
         var plus = Ui.TextButton("+", screen.Frame, Color.white, 48, () => Change(step), out _);
         Ui.Place(plus.rectTransform, corner, Ui.Center, new Vector2(495f, y), new Vector2(90f, 90f));
         Change(0f);
-    }
-
-    void Apply()
-    {
-        rig.Speed = speed;
-        for (int i = 0; i < rig.wool.Length; i++)
-        {
-            rig.wool[i].floatAmount = baseFloat[i] * woolFloat;
-            rig.wool[i].bounce = baseBounce[i] * woolBounce;
-        }
     }
 
     void Select(SheepMotion next)
@@ -140,7 +126,7 @@ public class SheepMotionViewer : MonoBehaviour
 
     void Update()
     {
-        float dt = Time.deltaTime * speed;
+        float dt = Time.deltaTime * rig.baseSpeed;
 
         // 털기는 한 번 하고 끝나는 동작이라, 잠깐 쉬었다가 다시 보여 줌
         if (motion == SheepMotion.Shake)

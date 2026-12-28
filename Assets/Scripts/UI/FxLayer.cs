@@ -13,7 +13,6 @@ public class FxLayer : MonoBehaviour
         public float time, duration;
         public Action<Image, float> tick;
         public Action done;
-        public bool keep = true; // 끝난 뒤 그림을 재사용할지
     }
 
     RectTransform root;
@@ -45,12 +44,8 @@ public class FxLayer : MonoBehaviour
             if (item.time < item.duration) continue;
 
             items.RemoveAt(i);
-            if (item.keep)
-            {
-                item.image.gameObject.SetActive(false);
-                pool.Push(item.image);
-            }
-            else Destroy(item.image.gameObject);
+            item.image.gameObject.SetActive(false);
+            pool.Push(item.image);
             item.done?.Invoke();
         }
     }
@@ -221,44 +216,6 @@ public class FxLayer : MonoBehaviour
                 img.rectTransform.localScale = Vector3.one * (Mathf.Sin(t * Mathf.PI) * screen.Zoom);
             });
         }
-    }
-
-    /// 무언가 땅에 쿵 떨어졌을 때 양옆으로 퍼지는 먼지
-    public void Dust(Vector2 world)
-    {
-        for (int i = 0; i < 10; i++)
-        {
-            float angle = i / 10f * Mathf.PI * 2f;
-            var from = new Vector2(Mathf.Cos(angle) * 90f, Mathf.Sin(angle) * 45f);
-            float reach = UnityEngine.Random.Range(1.7f, 2.3f);
-            Play("cloud", UnityEngine.Random.Range(70f, 110f), 0f, 0.5f, (img, t) =>
-            {
-                img.rectTransform.anchoredPosition = screen.WorldToUi(world) + from * Mathf.Lerp(1f, reach, Ease.OutQuad(t)) + new Vector2(0f, 25f * t);
-                img.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.6f, 1.1f, t);
-                img.color = new Color(1f, 1f, 1f, 0.9f * (1f - t));
-            });
-        }
-    }
-
-    /// 통 튀어나와 위로 떠오르다 사라지는 글자
-    public void Label(Vector2 world, string message)
-    {
-        var tag = Ui.Image("Label", root, "ui_panel", new Color(1f, 0.93f, 0.6f));
-        var text = Ui.Text("Text", tag.transform, 40, TextAnchor.MiddleCenter, Art.Outline);
-        text.text = message;
-        Ui.Place(text.rectTransform, Ui.Center, Ui.Center, Vector2.zero, new Vector2(320f, 50f));
-        var size = new Vector2(text.preferredWidth + 70f, 80f);
-        var fade = tag.gameObject.AddComponent<CanvasGroup>();
-        items.Add(new Item
-        {
-            image = tag, duration = 1.3f, keep = false,
-            tick = (img, t) =>
-            {
-                Ui.Place(img.rectTransform, Ui.Center, Ui.Center, screen.WorldToUi(world) + new Vector2(0f, 60f * Ease.OutQuad(t)), size);
-                img.rectTransform.localScale = Vector3.one * Mathf.LerpUnclamped(0.4f, 1f, Ease.OutBack(Mathf.Min(1f, t * 5f)));
-                fade.alpha = Mathf.Clamp01((1f - t) * 4f);
-            }
-        });
     }
 
     public void Heart(Vector2 world)

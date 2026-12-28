@@ -56,7 +56,7 @@ public class FieldInfo : MonoBehaviour
     {
         var target = field;
         Close();
-        if (target != null) Game.I.Crops.OpenChange(target);
+        if (target != null) Game.I.Seeds.OpenChange(target);
     }
 
     void Update()

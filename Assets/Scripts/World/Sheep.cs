@@ -17,6 +17,8 @@ public class Sheep : MonoBehaviour
     public float ExpectedFullness => Fullness + incoming;
     /// 지금 기분에서 털을 만드는 데 필요한 먹이
     public float Need => Full * Record.FoodScale;
+    /// 양의 기본 재생 속도에 맞춘 시간. 동작 길이를 잴 때는 이것을 써야 동작이 중간에 잘리지 않음
+    float MotionDelta => Time.deltaTime * rig.baseSpeed;
     public Vector2 MouthPosition => (Vector2)transform.position + new Vector2(1.0f * facing, 1.05f);
 
     Farm farm;
@@ -139,11 +141,11 @@ public class Sheep : MonoBehaviour
         else if (Fullness >= Need - 0.01f && eatTime > EatDuration + 0.1f) StartShake();
         else if (eatMotion >= 0f)
         {
-            eatMotion += Time.deltaTime;
+            eatMotion += MotionDelta;
             // 한 번 다 씹었을 때 그 사이 더 먹은 게 있으면 한 번 더 씹기
             if (eatMotion >= EatClip) eatMotion = eatTime < EatClip * 0.5f ? 0f : -1f;
         }
-        else if (jumpTime > 0f) jumpTime -= Time.deltaTime;
+        else if (jumpTime > 0f) jumpTime -= MotionDelta;
         else if (incoming <= 0f) Wander(); // 먹이를 기다리는 동안은 제자리에
 
         var mood = Record.mood;
@@ -174,7 +176,7 @@ public class Sheep : MonoBehaviour
 
         var to = goal - spot;
         // 목초지 좌표는 가로가 세로의 2배이므로 걷는 속도를 맞춰 줌
-        float step = Game.I.Config.sheepSpeed * (running ? RunSpeed : 1f) * Time.deltaTime / new Vector2(to.normalized.x * 4.1f, to.normalized.y * 2.05f).magnitude;
+        float step = Game.I.Config.sheepSpeed * (running ? RunSpeed : 1f) * MotionDelta / new Vector2(to.normalized.x * 4.1f, to.normalized.y * 2.05f).magnitude;
         if (to.magnitude < 0.01f || step >= to.magnitude)
         {
             spot = goal;
@@ -383,7 +385,7 @@ public class Sheep : MonoBehaviour
 
     void UpdateShake()
     {
-        shakeTime += Time.deltaTime;
+        shakeTime += MotionDelta;
         if (shakeTime < ShakeDuration) return;
         ReleaseWool(); // 혹시 클립의 이벤트가 지워졌더라도 털은 반드시 나오도록
         shakeTime = -1f;

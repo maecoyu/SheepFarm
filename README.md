@@ -77,7 +77,7 @@ Unity 6로 만든 양 목장 게임의 1단계 시제품입니다.
 
 **동작을 직접 고치려면:** ▶를 끈 상태에서 `Assets > Resources > Sheep` 프리팹을 더블클릭 → 메뉴 `Window > Animation > Animation` → Hierarchy에서 맨 위 `Sheep` 선택 → Animation 창 왼쪽 위에서 동작 선택(Idle, Walk, Run, Jump, Shake, Eat, Held).
 
-**털의 느낌을 고치려면:** 같은 프리팹에서 `Body`를 선택하고 Inspector의 `Wool Mesh`에서 `Float Amount`(둥실거림), `Bounce`(출렁임)를 조절합니다.
+**재생 속도와 털의 느낌을 고치려면:** 같은 프리팹에서 맨 위 `Sheep`을 선택하고 Inspector의 `Sheep Rig`에서 `Base Speed`(재생 속도), `Wool Float`(둥실거림), `Wool Bounce`(출렁임)를 조절합니다. SheepMotion 화면에 보이는 숫자와 같습니다.
 
 ## 직접 바꿔 보기
 
