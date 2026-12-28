@@ -31,6 +31,17 @@ public static class Art
     }
 }
 
+/// 앞 글자의 받침에 맞춰 조사를 붙여 줍니다. 예: Josa.Add("경작지", "을", "를") → "경작지를"
+public static class Josa
+{
+    public static string Add(string word, string withFinal, string withoutFinal)
+    {
+        char last = string.IsNullOrEmpty(word) ? '가' : word[word.Length - 1];
+        bool hasFinal = last >= '가' && last <= '힣' && (last - '가') % 28 != 0;
+        return word + (hasFinal ? withFinal : withoutFinal);
+    }
+}
+
 public static class Ease
 {
     public static float OutQuad(float t) => 1f - (1f - t) * (1f - t);

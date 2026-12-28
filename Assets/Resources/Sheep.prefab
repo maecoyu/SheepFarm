@@ -86,6 +86,9 @@ MonoBehaviour:
   grass: {fileID: 19000212}
   mouth: {fileID: 18000004}
   root: {fileID: 2000004}
+  baseSpeed: 0.8
+  woolFloat: 0.25
+  woolBounce: 1.25
 --- !u!1 &2000000
 GameObject:
   m_ObjectHideFlags: 0
