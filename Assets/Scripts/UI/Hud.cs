@@ -4,7 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
-/// 상단 재화 바, 가이드 퀘스트 배너, 하단 5탭, 토스트 메시지, 가로/세로 전환
+/// 상단 재화 바, 가이드 퀘스트 배너, 하단 4탭, 토스트 메시지, 가로/세로 전환
 public class Hud : MonoBehaviour
 {
     // UI가 차지하는 높이와 간격 (UI 단위)
@@ -22,9 +22,9 @@ public class Hud : MonoBehaviour
     GameState state;
 
     RectTransform topBar, tabBar, quest;
-    // 목장 양옆의 작은 버튼. 왼쪽: 시간대·날씨 / 오른쪽: 주문판·포토 모드
-    const float SideWidth = 96f, SideHeight = 104f, TestHeight = 46f;
-    RectTransform timeButton, weatherButton, testButton, orderButton, photoButton;
+    // 목장 양옆의 작은 버튼. 왼쪽: 시간대·날씨, 벽에 붙은 배치 수정 / 오른쪽: 주문판·포토 모드
+    const float SideWidth = 96f, SideHeight = 104f, TestHeight = 46f, EditWidth = 118f, EditHeight = 120f;
+    RectTransform timeButton, weatherButton, testButton, editButton, orderButton, photoButton;
     GameObject orderBadge;
     Text orderCount;
     Image questPanel;
@@ -35,8 +35,7 @@ public class Hud : MonoBehaviour
     readonly List<CanvasGroup> groups = new List<CanvasGroup>();
     readonly List<RectTransform> currency = new List<RectTransform>(); // 골드와 다이아. 세로형에서는 왼쪽으로 조금 옮김
     readonly List<float> currencyX = new List<float>();
-    readonly RectTransform[] tabs = new RectTransform[5];
-    public const int HomeTab = 2;
+    readonly RectTransform[] tabs = new RectTransform[4];
 
     const float SpendSeconds = 0.6f; // 골드를 쓴 뒤 숫자가 다 내려가기까지
     float shownGold, goldTarget, spendSpeed, goldPop, crystalPop, bagPop, toastTime, gainTime;
@@ -66,7 +65,7 @@ public class Hud : MonoBehaviour
         BuildSides();
         BuildToast();
         BuildGain();
-        foreach (var part in new[] { topBar, quest, tabBar, timeButton, weatherButton, testButton, orderButton, photoButton }) groups.Add(part.gameObject.AddComponent<CanvasGroup>());
+        foreach (var part in new[] { topBar, quest, tabBar, timeButton, weatherButton, testButton, editButton, orderButton, photoButton }) groups.Add(part.gameObject.AddComponent<CanvasGroup>());
 
         screen.Changed += Layout;
         Layout();
@@ -148,9 +147,9 @@ public class Hud : MonoBehaviour
     {
         var panel = Ui.Image("Tab Bar", screen.Frame, "ui_panel", Art.Cream);
         tabBar = panel.rectTransform;
-        string[] names = { "상점", "양 관리", "목장", "강화/연구", "건설/배치" };
-        string[] icons = { "icon_shop", "sheep_icon", "icon_home", "icon_upgrade", "icon_build" };
-        for (int i = 0; i < 5; i++)
+        string[] names = { "상점", "양 관리", "강화 및 연구", "건설" };
+        string[] icons = { "icon_shop", "sheep_icon", "icon_upgrade", "icon_build" };
+        for (int i = 0; i < tabs.Length; i++)
         {
             int index = i;
             string label = names[i];
@@ -174,6 +173,7 @@ public class Hud : MonoBehaviour
         test.name = "날씨 테스트";
         testButton = test.rectTransform;
         testButton.gameObject.SetActive(Game.I.Config.weatherTestButton);
+        BuildEditButton();
         orderButton = SideButton("주문판", "icon_order", () => Game.I.OrderPage.Open());
         photoButton = SideButton("포토", "icon_camera", () => Game.I.Photo.Open());
 
@@ -183,6 +183,22 @@ public class Hud : MonoBehaviour
         orderCount = Ui.Text("Text", badge.transform, 30, TextAnchor.MiddleCenter, Color.white);
         Ui.Place(orderCount.rectTransform, Ui.Center, Ui.Center, Vector2.zero, new Vector2(40f, 40f));
         orderBadge = badge.gameObject;
+    }
+
+    /// 왼쪽 벽에 붙은 [배치 수정]. 둥근 네모의 왼쪽을 화면 밖으로 밀고 잘라 내서 벽에서 튀어나온 것처럼 보임
+    void BuildEditButton()
+    {
+        const float Hidden = 40f;
+        editButton = Ui.Rect("Side Edit", screen.Frame);
+        editButton.gameObject.AddComponent<RectMask2D>();
+        var panel = Ui.Image("배치 수정", editButton, "ui_panel", new Color(0.78f, 0.9f, 1f));
+        Ui.Place(panel.rectTransform, Vector2.zero, Vector2.zero, new Vector2(-Hidden, 0f), new Vector2(EditWidth + Hidden, EditHeight));
+        Ui.Clickable(panel, () => Game.I.Farm.StartBuild(null));
+        var picture = Ui.Image("Icon", editButton, "icon_move", Color.white);
+        Ui.Place(picture.rectTransform, Ui.Center, Ui.Center, new Vector2(-4f, 16f), new Vector2(70f, 70f));
+        var text = Ui.Text("Label", editButton, 26, TextAnchor.MiddleCenter, Art.Outline);
+        text.text = "배치 수정";
+        Ui.Place(text.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-4f, 10f), new Vector2(EditWidth, 30f));
     }
 
     RectTransform SideButton(string label, string icon, System.Action onClick)
@@ -245,8 +261,8 @@ public class Hud : MonoBehaviour
         Ui.Place(quest, Vector2.zero, Vector2.zero, new Vector2(Gap, portrait ? RowHeight + Gap * 2f : Gap), new Vector2(questWidth, RowHeight));
         Ui.Place(tabBar, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-Gap, Gap), new Vector2(portrait ? width : width - questWidth - Gap, RowHeight));
 
-        float tabWidth = (tabBar.sizeDelta.x - 24f) / 5f;
-        for (int i = 0; i < 5; i++)
+        float tabWidth = (tabBar.sizeDelta.x - 24f) / tabs.Length;
+        for (int i = 0; i < tabs.Length; i++)
             Ui.Place(tabs[i], new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f + tabWidth * i, 0f), new Vector2(tabWidth, RowHeight - 22f));
 
         float barWidth = questWidth - 140f - 215f;
@@ -259,6 +275,7 @@ public class Hud : MonoBehaviour
         Ui.Place(timeButton, leftTop, leftTop, new Vector2(Gap, y), side);
         Ui.Place(weatherButton, leftTop, leftTop, new Vector2(Gap, y - SideHeight - 8f), side);
         Ui.Place(testButton, leftTop, leftTop, new Vector2(Gap, y - SideHeight * 2f - 14f), new Vector2(SideWidth, TestHeight));
+        Ui.Place(editButton, leftTop, leftTop, new Vector2(0f, y - SideHeight * 2f - TestHeight - 28f), new Vector2(EditWidth, EditHeight));
         y -= 72f;
         Ui.Place(orderButton, rightTop, rightTop, new Vector2(-Gap, y), side);
         Ui.Place(photoButton, rightTop, rightTop, new Vector2(-Gap, y - SideHeight - 8f), side);
@@ -272,21 +289,14 @@ public class Hud : MonoBehaviour
     public bool Blocks(Vector2 pixel)
         => !screen.InFrame(pixel) || Ui.Contains(topBar, pixel) || Ui.Contains(quest, pixel)
            || Ui.Contains(tabBar, pixel) || Ui.Contains(timeButton, pixel) || Ui.Contains(weatherButton, pixel)
-           || Ui.Contains(testButton, pixel) || Ui.Contains(orderButton, pixel) || Ui.Contains(photoButton, pixel);
-
-    /// 지금 있는 화면의 탭을 분홍색으로
-    public void SelectTab(int index)
-    {
-        for (int i = 0; i < tabs.Length; i++)
-            tabs[i].GetComponent<Image>().color = i == index ? new Color(1f, 0.8f, 0.86f) : new Color(1f, 1f, 1f, 0f);
-    }
+           || Ui.Contains(testButton, pixel) || Ui.Contains(editButton, pixel) || Ui.Contains(orderButton, pixel) || Ui.Contains(photoButton, pixel);
 
     /// 배치 화면에서는 퀘스트와 탭, 양옆 버튼을 숨기고 그 자리에 설치 띠를 보여 줌
     public void ShowBottom(bool show)
     {
         quest.gameObject.SetActive(show);
         tabBar.gameObject.SetActive(show);
-        foreach (var button in new[] { timeButton, weatherButton, orderButton, photoButton }) button.gameObject.SetActive(show);
+        foreach (var button in new[] { timeButton, weatherButton, editButton, orderButton, photoButton }) button.gameObject.SetActive(show);
         testButton.gameObject.SetActive(show && Game.I.Config.weatherTestButton);
     }
 
@@ -294,9 +304,8 @@ public class Hud : MonoBehaviour
     {
         if (index == 0) Game.I.Shop.Open();
         else if (index == 1) Game.I.SheepPage.Open();
-        else if (index == HomeTab) Game.I.Farm.Recenter();
-        else if (index == 4) Game.I.BuildShop.Open();
-        else Game.I.TreePage.Open();
+        else if (index == 2) Game.I.TreePage.Open();
+        else Game.I.BuildShop.Open();
     }
 
     public void Toast(string message)

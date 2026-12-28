@@ -66,8 +66,8 @@ public class BuildBar : MonoBehaviour
         leaveText.text = product != null && !farm.PlacedAny ? "취소" : "완료";
         if (product == null)
         {
-            picture.sprite = Art.Get("icon_build");
-            titleText.text = "배치 옮기기";
+            picture.sprite = Art.Get("icon_move");
+            titleText.text = "배치 수정";
             helpText.text = "경작지나 구조물을 끌어서 옮겨 주세요";
             return;
         }

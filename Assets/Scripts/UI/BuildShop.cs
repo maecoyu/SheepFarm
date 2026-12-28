@@ -31,8 +31,6 @@ public class BuildShop : Page
             float tabWidth = Portrait ? 170f : 250f;
             Button($"{TabNames[i]}  {count}", root, i == tab ? Active : Idle, Portrait ? 34 : 40, 32f + i * (tabWidth + 12f), HeaderHeight + 30f, tabWidth, 88f, () => Select(index));
         }
-        var move = Ui.TextButton("배치 옮기기", root, new Color(0.78f, 0.9f, 1f), 38, () => { Close(); Game.I.Farm.StartBuild(null); }, out _);
-        Ui.Place(move.rectTransform, TopRight, TopRight, new Vector2(-32f, -HeaderHeight - 30f), new Vector2(Portrait ? 270f : 280f, 88f));
 
         // 가로형은 옆으로 넘기는 한 줄, 세로형은 아래로 넘기는 세 줄
         var list = ScrollList("List", !Portrait);

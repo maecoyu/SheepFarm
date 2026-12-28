@@ -78,7 +78,6 @@ public class Game : MonoBehaviour
         Photo = gameObject.AddComponent<PhotoMode>();
         Photo.Init();
         gameObject.AddComponent<PointerController>();
-        Hud.SelectTab(Hud.HomeTab);
 
         State.LeveledUp += OnLeveledUp;
         State.Sky.WeatherChanged += OnWeatherChanged;
